@@ -1,0 +1,35 @@
+name: Android platform candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+      - run: npm ci
+      - run: npm ci --prefix cosmo-match
+      - run: npm run sync:platform
+      - run: bash gradlew assembleDebug bundleDebug
+        working-directory: android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arcade-platform-debug
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/bundle/debug/*.aab

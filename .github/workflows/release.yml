@@ -1,4 +1,4 @@
-name: Build & Release APK
+name: Build & Release Android
 
 on:
   push:
@@ -26,7 +26,21 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm ci --prefix cosmo-match
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          cache: true
+
+      - name: Confirm version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -Fq "versionName \"$version\"" android/app/build.gradle
+          grep -Fq "version: $version+" launcher/pubspec.yaml
 
       - name: Decode keystore
         env:
@@ -34,32 +48,17 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > android/app/tictactoe-release.keystore
 
-      - name: Sync Capacitor
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: npm run sync
+      - name: Build platform and sync Capacitor
+        run: npm run sync:platform
 
-      - name: Build APK (Release)
+      - name: Build signed APK and AAB
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease
-
-      - name: Find APK file
-        id: apk
-        run: |
-          APK=$(find android/app/build/outputs/apk -name "*.apk" | head -1)
-          if [ -z "$APK" ]; then
-            echo "No APK found!"
-            find android/app/build/outputs -type f -name "*.apk" || true
-            exit 1
-          fi
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-          echo "Found APK: $APK"
+          ./gradlew assembleRelease bundleRelease
 
       - name: Get version from tag
         id: version
@@ -70,6 +69,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${{ github.ref_name }}" \
-            "${{ steps.apk.outputs.path }}" \
+            android/app/build/outputs/apk/release/app-release.apk \
+            android/app/build/outputs/bundle/release/app-release.aab \
             --title "v${{ steps.version.outputs.VERSION }}" \
-            --generate-notes
+            --generate-notes \
+            --verify-tag

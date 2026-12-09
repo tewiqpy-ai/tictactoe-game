@@ -1,0 +1,25 @@
+{
+  "id": "cosmo",
+  "title": ["Cosmo Match", "Cosmo Match"],
+  "tagline": ["От Плутона до Солнца.", "From Pluto to the Sun."],
+  "description": ["Жемчужины космоса, каскады и тысяча уровней. Пройди десять глав, собирая звёзды и открывая новые механики на каждой орбите.", "Cosmic gems, cascades and a thousand levels. Travel through ten chapters, gathering stars and unlocking mechanics in each orbit."],
+  "genre": "puzzle",
+  "cover": "assets/art/cosmo.webp",
+  "background": "assets/art/cosmo.webp",
+  "screenshot": "assets/art/cosmo-play.webp",
+  "theme": "49C6FF",
+  "version": "1.0.0",
+  "platforms": ["web", "android"],
+  "entry": "cosmo-match/",
+  "save": "cosmo-match/save/journey",
+  "feed": ["levels"],
+  "offline": true,
+  "rules": ["Собирай тройки и более длинные комбинации. Выполняй цели уровня до того, как закончатся ходы.", "Match triples or longer combinations. Complete level objectives before you run out of moves."],
+  "controls": ["Свайпай, перетаскивай фигурки или выбирай две соседние клетки. Можно использовать клавиши со стрелками и Enter.", "Swipe, drag or select two neighboring tiles. The arrow keys and Enter also work."],
+  "change": ["Карта Солнечной системы, ангар, задания и 1000 уровней.", "A Solar System map, hangar, quests and 1,000 levels."],
+  "achievements": [
+    {"metric": "levels", "target": 1, "name": ["Первый полёт", "First flight"]},
+    {"metric": "levels", "target": 100, "name": ["Прощай, Плутон", "Farewell, Pluto"]},
+    {"metric": "levels", "target": 1000, "name": ["Путешествие к Солнцу", "Journey to the Sun"]}
+  ]
+}

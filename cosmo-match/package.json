@@ -1,0 +1,43 @@
+{
+  "name": "cosmo-match",
+  "version": "1.0.0",
+  "description": "Cosmo Match: Journey to the Sun",
+  "scripts": {
+    "test": "node --test tests/*.test.ts",
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "tsc --noEmit && vite build",
+    "verify:levels": "node scripts/balance.ts --verify",
+    "generate:levels": "node scripts/balance.ts",
+    "generate:art": "node scripts/art.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@phosphor-icons/react": "^2.1.10",
+    "@supabase/supabase-js": "^2.120.0",
+    "idb": "^8.0.4",
+    "phaser": "^3.90.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "@electric-sql/pglite": "^0.6.3",
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.65.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "private": true,
+  "overrides": {
+    "tar": "8.1.5"
+  }
+}

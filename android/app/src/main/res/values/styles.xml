@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App colors -->
-    <color name="colorPrimary">#00d4ff</color>
-    <color name="colorPrimaryDark">#0a0e1a</color>
-    <color name="colorAccent">#ff3d7f</color>
-    <color name="ic_launcher_background">#0a0e1a</color>
-    <color name="splash_background">#0a0e1a</color>
+    <color name="colorPrimary">#805dff</color>
+    <color name="colorPrimaryDark">#080b14</color>
+    <color name="colorAccent">#49c6ff</color>
+    <color name="ic_launcher_background">#080b14</color>
+    <color name="splash_background">#080b14</color>
 
     <!-- Base application theme -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
@@ -18,9 +18,15 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <item name="android:statusBarColor">@color/colorPrimaryDark</item>
+        <item name="android:navigationBarColor">@color/colorPrimaryDark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/platform_mark</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

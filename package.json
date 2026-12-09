@@ -12,6 +12,9 @@
   "main": "index.js",
   "scripts": {
     "prepare:web": "node prepare-web.cjs",
+    "build:platform": "node scripts/build-platform.cjs",
+    "test:platform": "node --test scripts/test-platform.cjs",
+    "sync:platform": "npm run build:platform && npx cap sync android",
     "sync": "npm run prepare:web && npx cap sync android",
     "build:apk": "cd android && ./gradlew assembleRelease"
   },

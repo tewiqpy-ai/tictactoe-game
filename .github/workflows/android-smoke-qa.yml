@@ -25,6 +25,7 @@ jobs:
         run: |
           npm ci
           npm run sync
+          node -e 'const fs=require("node:fs"); const file="android/app/src/main/assets/capacitor.config.json"; const config=JSON.parse(fs.readFileSync(file,"utf8")); config.android.loggingBehavior="production"; fs.writeFileSync(file,JSON.stringify(config));'
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/tictactoe-release.keystore
           cd android
           chmod +x gradlew
@@ -93,7 +94,8 @@ jobs:
           find('Клетка 1, крестик')
           find('Твой ход', True)
           tap('Войти через Google')
-          logs = adb('logcat', '-d', '-t', '350')
+          time.sleep(2)
+          logs = adb('logcat', '-d', '-s', 'Capacitor/Plugin', 'Capacitor')
           assert re.search(r'pluginId: FirebaseAuthentication, methodName: signInWithGoogle|pluginId=FirebaseAuthentication.*signInWithGoogle|signInWithGoogle', logs), 'Native Google entry point missing from logcat'
           print('Signed APK installed and opened. Both games respond to touch, and Google sign-in calls the native plugin.')
           PY
@@ -101,4 +103,10 @@ jobs:
         if: failure()
         run: |
           adb logcat -d -t 150 || true
+          adb exec-out screencap -p > "$RUNNER_TEMP/arcade-android-failure.png" || true
           tail -n 50 "$RUNNER_TEMP/emulator.log" || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-smoke-failure
+          path: ${{ runner.temp }}/arcade-android-failure.png

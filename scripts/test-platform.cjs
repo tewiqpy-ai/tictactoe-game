@@ -1,0 +1,158 @@
+const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
+const { after, before, test } = require('node:test');
+const { chromium, devices } = require('playwright');
+const { serve } = require('./serve-platform.cjs');
+
+const server = createServer(serve);
+let browser, base;
+
+before(async () => {
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${server.address().port}/tictactoe-game/`;
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  server.close();
+});
+
+async function app(page, url = 'hub/') {
+  await page.goto(base + url);
+  await page.locator('flt-glass-pane').waitFor({ state: 'attached' });
+  await page.waitForFunction(() => !document.querySelector('#loading'));
+  await page.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click());
+}
+
+const bridge = (page, action, args = {}) => page.evaluate(
+  async ([name, value]) => JSON.parse(await window.ArcadePortal.command(name, JSON.stringify(value))), [action, args]);
+const snapshot = page => page.evaluate(async () => JSON.parse(await window.ArcadePortal.snapshot()));
+
+async function artworkBrightness(page) {
+  const screenshot = await page.screenshot({ scale: 'css' });
+  return page.evaluate(async encoded => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encoded;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(270, 205, 95, 55).data;
+    return pixels.filter((_, index) => index % 4 === 2).reduce((sum, channel) => sum + channel, 0) / (pixels.length / 4);
+  }, screenshot.toString('base64'));
+}
+
+async function assertArtwork(page) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (await artworkBrightness(page) > 28) return;
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  assert.fail('the hero art must remain visible behind the shader');
+}
+
+test('desktop menu, favorites, genre preferences, Flame game and round recovery', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  try {
+    await app(page, 'menu.html');
+    await page.getByRole('button', { name: 'Следующая игра' }).click();
+    await page.getByText('После сирены', { exact: false }).first().waitFor();
+    assert.match(page.url(), /\/hub\/$/);
+    await page.getByRole('button', { name: 'В избранное', exact: true }).first().click();
+    await page.waitForFunction(async () => JSON.parse(await window.ArcadePortal.snapshot()).favorites.length === 1);
+    await page.getByRole('button', { name: 'Избранное', exact: true }).click();
+    await page.waitForURL('**/#/favorites');
+    assert.equal((await snapshot(page)).favorites.length, 1);
+    await bridge(page, 'preferences', { values: ['puzzle'] });
+    await bridge(page, 'settings', { language: 'en', motion: false });
+    await app(page, 'hub/#/play/ttt');
+    await page.getByRole('button', { name: 'New match' }).click();
+    await page.getByRole('button', { name: 'Cell 5', exact: true }).click();
+    await page.waitForFunction(async () => JSON.parse(await window.ArcadePortal.snapshot()).ttt.round.cells.filter(Boolean).length === 2);
+    const round = (await snapshot(page)).ttt.round;
+    assert.equal(round.cells[4], 'X');
+    await page.reload();
+    await page.locator('flt-glass-pane').waitFor({ state: 'attached' });
+    await page.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click());
+    await page.getByRole('button', { name: 'Reset match' }).waitFor();
+    assert.deepEqual((await snapshot(page)).ttt.round, round);
+    await page.getByRole('button', { name: 'About the game' }).click();
+    await page.getByRole('button', { name: 'Match history' }).click();
+    await page.getByText('Matches in the new version', { exact: false }).waitFor();
+  } finally { await context.close(); }
+});
+
+test('mobile layout, preserved legacy save and offline launch from the Pages subdirectory', async () => {
+  const context = await browser.newContext(devices['Pixel 7']);
+  const page = await context.newPage();
+  try {
+    await app(page);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await assertArtwork(page);
+    await page.evaluate(() => localStorage.setItem('after-siren-v1', JSON.stringify({ completed: { preserved: 42 } })));
+    assert.equal((await snapshot(page)).games.survival.sectors, 1);
+    await context.setOffline(true);
+    await page.reload();
+    await page.locator('flt-glass-pane').waitFor({ state: 'attached' });
+    await page.waitForFunction(() => !document.querySelector('#loading'));
+    assert.equal((await snapshot(page)).online, false);
+    assert.equal(await page.evaluate(() => innerWidth), 412);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 412);
+    await page.evaluate(() => window.ArcadePortal.command('open', JSON.stringify({id:'cosmo',entry:'cosmo-match/'})));
+    await page.waitForURL('**/cosmo-match/');
+    await page.getByRole('link', {name:'Все игры'}).waitFor();
+    await page.getByRole('link', {name:'Все игры'}).click();
+    await page.waitForURL('**/hub/');
+    await page.locator('flt-glass-pane').waitFor({ state: 'attached' });
+    assert((await snapshot(page)).recent.cosmo > 0);
+    await page.goto(base + 'clicker-game.html');
+    await page.getByRole('heading', { name: /После сирены/ }).first().waitFor();
+    await page.getByRole('link', { name: /Все игры/ }).first().click();
+    await page.waitForURL('**/hub/');
+  } finally { await context.close(); }
+});
+
+test('mock cloud round-trip, conflict, restore and recovery of the displaced copy', async () => {
+  const documents = new Map();
+  const adapter = `
+    export const auth={currentUser:{uid:'player',displayName:'QA Player'},authStateReady:async()=>{}};
+    export const db={}; export const doc=(db,...path)=>path.join('/');
+    export const onAuthStateChanged=(auth, callback)=>{callback(auth.currentUser)};
+    export const serverTimestamp=()=>0;
+    export async function runTransaction(db, callback) {
+      const updates=[];
+      const result=await callback({
+        async get(path) { const value=await window.readCloud(path); return {data:()=>value}; },
+        set(path,data) { updates.push(window.writeCloud(path,data)); },
+      });
+      await Promise.all(updates);
+      return result;
+    }
+  `;
+  async function player() {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    await context.exposeBinding('readCloud', (_, path) => documents.get(path) ?? null);
+    await context.exposeBinding('writeCloud', (_, path, data) => documents.set(path, data) && true);
+    await context.route('**/firebase-config.js', route => route.fulfill({ contentType: 'text/javascript', body: adapter }));
+    const page = await context.newPage();
+    await app(page);
+    await bridge(page, 'session');
+    return { context, page };
+  }
+  const one = await player();
+  const two = await player();
+  try {
+    await bridge(one.page, 'favorite', { id: 'survival' });
+    assert.equal((await bridge(one.page, 'sync')).cloudStatus, 'synced');
+    await bridge(two.page, 'favorite', { id: 'cosmo' });
+    assert.equal((await bridge(two.page, 'sync')).cloudStatus, 'conflict');
+    assert.deepEqual((await snapshot(two.page)).favorites, ['cosmo']);
+    assert.equal((await bridge(two.page, 'restore')).cloudStatus, 'synced');
+    assert.deepEqual((await snapshot(two.page)).favorites, ['survival']);
+    assert.equal((await snapshot(two.page)).hasBackup, true);
+    assert.equal((await bridge(two.page, 'restoreBackup')).ok, true);
+    assert.deepEqual((await snapshot(two.page)).favorites, ['cosmo']);
+  } finally { await one.context.close(); await two.context.close(); }
+});

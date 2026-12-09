@@ -1,0 +1,25 @@
+{
+  "id": "ttt",
+  "title": ["Крестики-нолики", "Tic-Tac-Toe"],
+  "tagline": ["Три знака решают всё.", "Three marks settle it."],
+  "description": ["Займи центр, просчитай ответ соперника и собери три знака подряд. Выбирай сторону и сложность компьютера перед каждой партией.", "Take the center, anticipate your opponent and line up three marks. Pick a side and the computer's difficulty before each match."],
+  "genre": "strategy",
+  "cover": "assets/art/ttt.webp",
+  "background": "assets/art/ttt.webp",
+  "screenshot": "assets/art/ttt-play.webp",
+  "theme": "8F83FF",
+  "version": "1.2.8",
+  "platforms": ["web", "android"],
+  "entry": "/play/ttt",
+  "save": "arcade-ttt-v1",
+  "feed": ["matches", "wins", "hardWins"],
+  "offline": true,
+  "rules": ["Поставь три одинаковых знака на линии — по горизонтали, вертикали или диагонали. Если поле заполнено и линии нет, будет ничья.", "Line up three of your marks in a row, column or diagonal. A full board with no line is a draw."],
+  "controls": ["Коснись пустой клетки или нажми на неё мышью. С клавиатуры используй Tab и Enter.", "Tap or click an empty square. With a keyboard, use Tab and Enter."],
+  "change": ["Новое поле на Flame, возобновление незаконченной партии и локальная история.", "A new Flame board, resumable rounds and local history."],
+  "achievements": [
+    {"metric": "matches", "target": 1, "name": ["Первый ход", "Opening move"]},
+    {"metric": "wins", "target": 5, "name": ["Пять побед", "Five wins"]},
+    {"metric": "hardWins", "target": 1, "name": ["Победа над мастером", "Beat the master"]}
+  ]
+}

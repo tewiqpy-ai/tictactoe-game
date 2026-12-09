@@ -1,0 +1,24 @@
+{
+  "id": "survival",
+  "title": ["После сирены", "After the Siren"],
+  "tagline": ["Последнее убежище ещё держится.", "The last shelter is still standing."],
+  "description": ["Собирай припасы, развивай убежище и открывай новые районы города после зомби-апокалипсиса.", "Gather supplies, upgrade your shelter and open new parts of the city after the zombie apocalypse."],
+  "genre": "survival",
+  "cover": "assets/art/survival.webp",
+  "background": "assets/art/survival.webp",
+  "screenshot": "assets/art/survival-play.webp",
+  "theme": "FFC870",
+  "version": "1.2.7",
+  "platforms": ["web", "android"],
+  "entry": "clicker-game.html",
+  "save": "after-siren-v1",
+  "feed": ["sectors"],
+  "offline": true,
+  "rules": ["Добывай припасы и покупай улучшения. Соблюдай требования карточки следующего района, чтобы открыть его.", "Gather supplies and buy upgrades. Meet the requirements on the next district card to unlock it."],
+  "controls": ["Нажимай на кнопку вылазки и управляй улучшениями в меню убежища.", "Use the scavenging button and manage upgrades in the shelter menu."],
+  "change": ["Кампания про выживание и перенос прогресса из предыдущего кликера.", "Survival campaign and progress migration from the earlier clicker."],
+  "achievements": [
+    {"metric": "sectors", "target": 1, "name": ["За периметром", "Beyond the perimeter"]},
+    {"metric": "sectors", "target": 5, "name": ["Пять районов", "Five districts"]}
+  ]
+}

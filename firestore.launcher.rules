@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow get, create, update, delete: if owns(uid);
+
+      match /games/{matchId} {
+        allow read, create, delete: if owns(uid);
+      }
+
+      match /launcher_saves/{gameId} {
+        allow read, delete: if owns(uid) && gameId in ['ttt', 'survival', 'cosmo', 'hub'];
+        allow create, update: if owns(uid)
+          && gameId in ['ttt', 'survival', 'cosmo', 'hub']
+          && request.resource.data.keys().hasOnly(['schema', 'digest', 'payload', 'updatedAt'])
+          && request.resource.data.schema == 1
+          && request.resource.data.digest is string
+          && request.resource.data.digest.size() == 64
+          && request.resource.data.payload is string
+          && request.resource.data.payload.size() <= 950000
+          && request.resource.data.updatedAt == request.time;
+      }
+    }
+  }
+}

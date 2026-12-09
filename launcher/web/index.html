@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b14">
+  <meta name="description" content="Крестики-нолики, После сирены и Cosmo Match на одной игровой платформе.">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="manifest" href="manifest.json">
+  <title>Игры для тиктокерских</title>
+  <style>
+    html { color-scheme: dark; background: #080b14; color: #f4f6ff; font-family: system-ui, sans-serif }
+    #loading { position:fixed; inset:0; display:grid; place-content:center; text-align:center; gap:1rem }
+    #loading a { color:#bfafff }
+  </style>
+</head>
+<body>
+  <div id="loading" role="status">
+    <strong>Игры для тиктокерских</strong>
+    <span>Загружаем игры…</span>
+    <a href="../legacy-menu.html">Открыть прежнее меню</a>
+  </div>
+  <script type="module">
+    import '../platform-bridge.mjs';
+    globalThis.addEventListener('flutter-first-frame', () => document.querySelector('#loading')?.remove(), {once:true});
+    const boot = document.createElement('script');
+    boot.src = './flutter_bootstrap.js';
+    document.body.append(boot);
+    if ('serviceWorker' in navigator && !globalThis.Capacitor?.isNativePlatform()) {
+      navigator.serviceWorker.register('../platform-sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

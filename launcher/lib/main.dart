@@ -113,6 +113,10 @@ class Arcade extends ConsumerWidget {
       ),
     );
     return MaterialApp.router(
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        physics: const ClampingScrollPhysics(),
+        overscroll: false,
+      ),
       title: 'Игры для тиктокерских',
       debugShowCheckedModeBanner: false,
       routerConfig: router,

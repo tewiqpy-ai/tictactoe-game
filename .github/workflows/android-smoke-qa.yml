@@ -17,20 +17,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Android emulator system image
-        run: |
-          test -e /dev/kvm
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          manager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
-          if [[ -z "$manager" ]]; then
-            curl -fsSL --retry 2 -o "$RUNNER_TEMP/cmdline-tools.zip" https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
-            unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-cli"
-            manager="$RUNNER_TEMP/android-cli/cmdline-tools/bin/sdkmanager"
-          fi
-          "$manager" --sdk_root="$sdk" 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
-          printf 'no\n' | "${manager%/*}/avdmanager" create avd --force --name arcade-ci --package 'system-images;android-35;google_apis;x86_64'
-          printf '%s\n' "$sdk/platform-tools" >> "$GITHUB_PATH"
       - name: Build signed release APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -44,77 +30,20 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease testReleaseUnitTest
-      - name: Install and exercise app on Android 15
+          rm app/tictactoe-release.keystore
+      - name: Enable KVM
         run: |
-          "$ANDROID_HOME/emulator/emulator" -avd arcade-ci -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 240 adb wait-for-device
-          for i in {1..120}; do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
-            sleep 2
-          done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-          adb shell input keyevent 82
-          adb shell wm size 480x900
-          adb shell wm density 160
-          adb install android/app/build/outputs/apk/release/app-release.apk
-          adb shell am start -W -n com.tictactoe.tiktoker/.MainActivity
-          python3 - <<'PY'
-          import re, subprocess, time, xml.etree.ElementTree as ET
-
-          def adb(*args):
-              return subprocess.run(['adb', *args], check=True, capture_output=True, text=True, timeout=25).stdout
-
-          def ui():
-              adb('shell', 'uiautomator', 'dump', '/sdcard/arcade-test.xml')
-              return list(ET.fromstring(adb('shell', 'cat', '/sdcard/arcade-test.xml')).iter('node'))
-
-          def find(phrase, prefix=False):
-              for _ in range(10):
-                  try:
-                      for item in ui():
-                          values = [item.get('text', ''), item.get('content-desc', '')]
-                          if any(text.startswith(phrase) if prefix else text == phrase for text in values):
-                              return item
-                  except (subprocess.SubprocessError, ET.ParseError):
-                      pass
-                  time.sleep(1)
-              raise AssertionError(f'Could not find: {phrase}')
-
-          def tap(phrase, prefix=False):
-              node = find(phrase, prefix)
-              a, b, c, d = map(int, re.findall(r'\d+', node.get('bounds', '')))
-              assert c > a and d > b, node.attrib
-              adb('shell', 'input', 'tap', str((a+c)//2), str((b+d)//2))
-
-          find('Игровой зал', True)
-          tap('Орбита', True)
-          find('Реактор')
-          tap('Зарядить реактор', True)
-          find('1')
-          tap('Журнал запусков')
-          tap('Закрыть')
-          tap('Все игры', True) if any(n.get('text') == 'Все игры' for n in ui()) else adb('shell', 'input', 'keyevent', '4')
-          find('Игровой зал', True)
-          tap('Крестики-нолики', True)
-          tap('Начать матч')
-          find('Твой ход', True)
-          tap('Клетка 1', True)
-          find('Клетка 1, крестик')
-          find('Твой ход', True)
-          tap('Войти через Google')
-          time.sleep(2)
-          logs = adb('logcat', '-d', '-s', 'Capacitor/Plugin', 'Capacitor')
-          assert re.search(r'pluginId: FirebaseAuthentication, methodName: signInWithGoogle|pluginId=FirebaseAuthentication.*signInWithGoogle|signInWithGoogle', logs), 'Native Google entry point missing from logcat'
-          print('Signed APK installed and opened. Both games respond to touch, and Google sign-in calls the native plugin.')
-          PY
-      - name: Print diagnostics on failure
-        if: failure()
-        run: |
-          adb logcat -d -t 150 || true
-          adb exec-out screencap -p > "$RUNNER_TEMP/arcade-android-failure.png" || true
-          tail -n 50 "$RUNNER_TEMP/emulator.log" || true
-      - uses: actions/upload-artifact@v4
-        if: failure()
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+      - name: Run APK on Android 14
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          name: android-smoke-failure
-          path: ${{ runner.temp }}/arcade-android-failure.png
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 180
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/workflows/android-smoke-qa.sh

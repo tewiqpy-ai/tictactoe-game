@@ -18,3 +18,7 @@ const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 
 export { auth, db, googleProvider };
+export { GoogleAuthProvider, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+export { addDoc, collection, doc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';

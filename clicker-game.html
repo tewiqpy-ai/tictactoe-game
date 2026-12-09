@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Заряжай реактор, автоматизируй добычу и выводи станцию на новые орбиты.">
+  <meta name="theme-color" content="#16141f">
+  <title>Орбита · Игры для тиктокерских</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="arcade.css">
+</head>
+<body class="">
+<header class="topbar wrap">
+  <a class="brand" href="menu.html"><span class="brand-icon" aria-hidden="true">✦</span> Игры для тиктокерских</a>
+  <nav aria-label="Навигация">
+    <a href="menu.html">Игры</a>
+  </nav>
+  <div id="auth-container" class="auth-container">
+    <button class="auth-login" type="button" disabled>Войти через Google</button>
+    <p class="auth-status" role="status" hidden></p>
+  </div>
+</header>
+<main class="wrap inner orbit-page">
+  <a class="back-link" href="menu.html">← Все игры</a>
+  <div class="game-heading">
+    <h1>Орбита<span class="accent">.</span></h1>
+    <button class="button secondary" type="button" id="open-launch-log">Журнал запусков</button>
+  </div>
+  <p class="lead">Заряжай реактор и подготовь станцию к запуску.</p>
+  <div class="orbit-layout">
+    <section class="panel reactor-panel" aria-labelledby="reactor-title">
+      <h2 id="reactor-title">Реактор</h2>
+      <dl class="stat-strip power-stats">
+        <div><dt>Энергия</dt><dd id="energy">0</dd></div>
+        <div><dt>За клик</dt><dd id="per-click">+1</dd></div>
+        <div><dt>В секунду</dt><dd id="per-second">0</dd></div>
+      </dl>
+      <div class="reactor-stage">
+        <button class="reactor-button" id="charge" type="button" aria-label="Зарядить реактор"><span aria-hidden="true">✦</span></button>
+      </div>
+      <button class="button primary" id="charge-text" type="button">Зарядить реактор</button>
+      <p class="muted" id="orbit-notice" role="status">Прогресс сохраняется в этом браузере.</p>
+      <section class="boost-panel" aria-labelledby="boost-title">
+        <h3 id="boost-title">Форсаж</h3>
+        <p class="muted">30 нажатий заряжают форсаж на 20 секунд. Он утроит энергию за клик и удвоит автоматическую выработку.</p>
+        <progress id="boost-progress" value="0" max="30" aria-labelledby="boost-title"></progress>
+        <p class="muted" id="boost-status">Заряд 0 / 30</p>
+        <button class="button secondary" id="activate-boost" type="button" disabled>Включить форсаж</button>
+      </section>
+    </section>
+    <aside class="orbit-side">
+      <section class="panel launch-panel" aria-labelledby="launch-title">
+        <h2 id="launch-title">Первый запуск</h2>
+        <p id="launch-description" class="muted">Накопи энергию для выхода на орбиту.</p>
+        <progress id="launch-progress" value="0" max="200" aria-labelledby="launch-title"></progress>
+        <p id="launch-meter" class="muted">0 / 200 энергии</p>
+        <p id="launch-requirement" class="muted" hidden></p>
+        <button class="button primary" id="launch" type="button" disabled>Запустить станцию</button>
+      </section>
+      <section class="panel upgrades-panel" aria-labelledby="upgrades-title">
+        <h2 id="upgrades-title">Модули станции</h2>
+        <ul class="upgrade-list" id="upgrade-list"></ul>
+      </section>
+      <section class="panel" aria-labelledby="mission-title">
+        <h2 id="mission-title" tabindex="-1">Задания станции</h2>
+        <p class="muted" id="mission-status" hidden>Все задания выполнены.</p>
+        <ul class="upgrade-list" id="mission-list"></ul>
+      </section>
+    </aside>
+  </div>
+  <dialog class="panel launch-dialog" id="launch-log" aria-labelledby="launch-log-title">
+    <div class="dialog-heading">
+      <h2 id="launch-log-title">Журнал запусков</h2>
+      <form method="dialog"><button class="button secondary" autofocus>Закрыть</button></form>
+    </div>
+    <p class="muted" id="launch-log-empty">Здесь появятся пройденные этапы после первого запуска.</p>
+    <ol class="history-list" id="launch-log-items"></ol>
+  </dialog>
+</main>
+<script type="module" src="auth.js"></script>
+<script src="orbit.js" defer></script>
+</body>
+</html>

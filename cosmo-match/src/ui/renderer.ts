@@ -8,15 +8,14 @@ const specialMarks={row:'━',column:'┃',bomb:'✦',nova:'✷',drone:'◇',pul
 const layerColors={frost:0xa8e5ff,rock:0xb6a5bf,dust:0xd9a276,cloud:0xfff0ac,heat:0xff9a64,plasma:0xff875f,ring:0xf7cb7f}
 
 export function mountBoard(parent:HTMLElement,level:Level,settings:Settings,first:Board,onReady:()=>void) {
-  let paint=(board:Board,frame?:Frame)=>{ pending={board,frame} }
-  let pending:{board:Board;frame?:Frame}={board:first}
+  let paint=(board:Board,frame?:Frame,duration=0)=>{ pending={board,frame,duration} }
+  let pending:{board:Board;frame?:Frame;duration:number}={board:first,duration:0}
   const n=level.size, width=SIZE/n
   const position=(i:number)=>({x:(i%n+.5)*width,y:(Math.floor(i/n)+.5)*width})
-  const reduced=settings.reduced || settings.quality==='low'
   class Field extends Phaser.Scene {
     private pieces?:Map<number,{image:Phaser.GameObjects.Image;tag:Phaser.GameObjects.Text;index:number}>
     update(time:number) {
-      if(reduced||!this.pieces||document.hidden)return
+      if(settings.reduced||settings.quality==='low'||!this.pieces||document.hidden)return
       for(const [id,piece] of this.pieces) piece.image.angle=Math.sin(time*.00115+id*.53)*1.5
     }
     preload() { this.load.spritesheet('gems',import.meta.env.BASE_URL+'art/board-atlas.webp',{frameWidth:112,frameHeight:112}) }
@@ -33,7 +32,8 @@ export function mountBoard(parent:HTMLElement,level:Level,settings:Settings,firs
         tiles.fillRoundedRect(x-q,y-q,q*2,q*2,width*.12)
         tiles.lineStyle(1,0x6db8ef,.14);tiles.strokeRoundedRect(x-q,y-q,q*2,q*2,width*.12)
       }
-      paint=(board,frame)=>{
+      paint=(board,frame,duration=0)=>{
+        const animate=duration>0 && !!frame
         const living=new Set<number>()
         overlay.clear()
         for(const [a,b] of level.portals ?? []) for(const i of [a,b]){
@@ -56,7 +56,7 @@ export function mountBoard(parent:HTMLElement,level:Level,settings:Settings,firs
           living.add(g.id)
           let s=sprites.get(g.id)
           if(!s){
-            const originY=frame?.kind==='drop' && !reduced ? y+(level.gravity?.includes(i%n) ? width : -width)*.75 : y
+            const originY=frame?.kind==='drop' && animate ? y+(level.gravity?.includes(i%n) ? width : -width)*.75 : y
             const image=this.add.image(x,originY,'gems',colors.indexOf(g.color)).setDepth(2).setDisplaySize(h,h)
             const tag=this.add.text(x,originY,'',{fontFamily:'Arial',fontSize:Math.floor(width*.34),fontStyle:'bold',color:'#ffffff',stroke:'#182443',strokeThickness:4}).setOrigin(.5).setDepth(6)
             s={image,tag,index:i};sprites.set(g.id,s)
@@ -64,17 +64,17 @@ export function mountBoard(parent:HTMLElement,level:Level,settings:Settings,firs
           const marker=g.cargo || g.special
           s.tag.setText(marker ? specialMarks[marker] : '')
           this.tweens.killTweensOf([s.image,s.tag])
-          if(reduced || !frame) {s.image.setPosition(x,y);s.tag.setPosition(x,y)}
-          else this.tweens.add({targets:[s.image,s.tag],x,y,duration:frame.kind==='drop'?150:104,ease:frame.kind==='drop'?'Back.Out':'Sine.Out'})
+          if(!animate) {s.image.setPosition(x,y);s.tag.setPosition(x,y)}
+          else this.tweens.add({targets:[s.image,s.tag],x,y,duration:duration*.8,ease:frame.kind==='drop'?'Back.Out':'Sine.InOut'})
           s.index=i
         })
         for(const [id,s] of sprites){
           if(living.has(id)) continue
           sprites.delete(id)
           s.tag.destroy()
-          if(reduced) s.image.destroy()
-          else this.tweens.add({targets:s.image,alpha:0,scaleX:s.image.scaleX*.44,scaleY:s.image.scaleY*.44,duration:115,onComplete:()=>s.image.destroy()})
-          if(reduced || frame?.kind!=='clear') continue
+          if(!animate) s.image.destroy()
+          else this.tweens.add({targets:s.image,alpha:0,scaleX:s.image.scaleX*.44,scaleY:s.image.scaleY*.44,duration:duration*.72,onComplete:()=>s.image.destroy()})
+          if(!animate || settings.quality==='low' || frame?.kind!=='clear') continue
           const {x,y}=position(s.index)
           const count=settings.quality==='high'?6:3
           for(let p=0;p<count;p++) {
@@ -82,11 +82,11 @@ export function mountBoard(parent:HTMLElement,level:Level,settings:Settings,firs
             this.tweens.killTweensOf(dot)
             dot.setPosition(x,y).setAlpha(.9).setFillStyle(particleColors[Number(s.image.frame.name)] ?? 0xffffff).setVisible(true)
             const angle=(s.index*2.39+p*2.4), radius=width*(.28+(p%3)*.14)
-            this.tweens.add({targets:dot,x:x+Math.cos(angle)*radius,y:y+Math.sin(angle)*radius,alpha:0,duration:220,onComplete:()=>{dot.setVisible(false)}})
+            this.tweens.add({targets:dot,x:x+Math.cos(angle)*radius,y:y+Math.sin(angle)*radius,alpha:0,duration,onComplete:()=>{dot.setVisible(false)}})
           }
         }
       }
-      paint(pending.board,pending.frame)
+      paint(pending.board,pending.frame,pending.duration)
       onReady()
     }
   }
@@ -95,5 +95,5 @@ export function mountBoard(parent:HTMLElement,level:Level,settings:Settings,firs
     render:{antialias:true,powerPreference:'low-power'},fps:{target:settings.fps,limit:settings.fps},scene:Field})
   const changeVisibility=()=>document.hidden ? game.loop.sleep() : game.loop.wake()
   document.addEventListener('visibilitychange',changeVisibility)
-  return { paint:(board:Board,frame?:Frame)=>paint(board,frame), destroy:()=>{document.removeEventListener('visibilitychange',changeVisibility);game.destroy(true)} }
+  return { paint:(board:Board,frame?:Frame,duration?:number)=>paint(board,frame,duration), destroy:()=>{document.removeEventListener('visibilitychange',changeVisibility);game.destroy(true)} }
 }

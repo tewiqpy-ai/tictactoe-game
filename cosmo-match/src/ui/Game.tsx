@@ -7,6 +7,7 @@ import { levelAt, useJourney } from '../state/store.ts'
 import { playEffect, playTheme } from '../audio/sound.ts'
 import { art, boosters, names, tutorialText, type Translate } from './labels.ts'
 import { SpaceField } from './Space.tsx'
+import { motionDuration } from './motion.ts'
 
 const activeBoosts = ['hammer','laser','shift','shuffle','impulse','time'] as const
 const startBoosts = ['bomb','rocket','nova','moves3','moves5'] as const
@@ -18,7 +19,8 @@ export function Game({t,onBack,onPause}:{t:Translate;onBack:()=>void;onPause:()=
   const level=levelAt(run!.level), world=worlds[level.planet]
   const settings=profile.settings
   const reduced=settings.reduced || matchMedia('(prefers-reduced-motion: reduce)').matches
-  const renderer=useRef<{paint:(b:Board,f?:Frame)=>void;destroy:()=>void}|null>(null)
+  const touch=matchMedia('(pointer: coarse)').matches
+  const renderer=useRef<{paint:(b:Board,f?:Frame,duration?:number)=>void;destroy:()=>void}|null>(null)
   const canvas=useRef<HTMLDivElement>(null)
   const busy=useRef(false), tapInit=useRef<{from:number;x:number;y:number}|null>(null), suppress=useRef(false)
   const resultSeen=useRef('')
@@ -50,33 +52,39 @@ export function Game({t,onBack,onPause}:{t:Translate;onBack:()=>void;onPause:()=
 
   useEffect(()=>playTheme(level.planet,level.difficulty==='final'),[level.id])
   useEffect(()=>{
-    const timer:number[]=[]
-    const show=(b:Board,f?:Frame)=>{
-      shown.current=b;setPresent(b);renderer.current?.paint(b,f)
+    let timer:number|undefined
+    let frameRequest:number|undefined
+    const show=(b:Board,f?:Frame,duration?:number)=>{
+      shown.current=b;setPresent(b);renderer.current?.paint(b,f,duration)
+    }
+    const finish=()=>{
+      show(run!.board);busy.current=false;setAnimating(false);setCombo(0)
     }
     if (!frames.length) {
-      show(run!.board);busy.current=false;setAnimating(false);setCombo(0)
+      finish()
       return
     }
     busy.current=true;setAnimating(true)
-    let at=0
-    for (const f of frames) {
-      timer.push(window.setTimeout(()=>{
-        show(f.board,f)
-        if (f.kind==='swap') playEffect('move')
-        if (f.kind==='clear') {
-          setCombo(f.combo ?? 1)
-          playEffect((f.combo ?? 1)>=3 ? 'combo' : 'clear',f.combo)
-          if (settings.vibration && (f.combo ?? 0)>=5) navigator.vibrate?.(16)
-        }
-      },at))
-      at+=reduced ? 12 : f.kind==='drop' ? 155 : 110
+    let index=0
+    const advance=()=>{
+      const frame=frames[index++]
+      if (!frame) {
+        finish()
+        return
+      }
+      const duration=reduced ? 0 : motionDuration(frame.kind,touch)
+      show(frame.board,frame,duration)
+      if (frame.kind==='swap') playEffect('move')
+      if (frame.kind==='clear') {
+        setCombo(frame.combo ?? 1)
+        playEffect((frame.combo ?? 1)>=3 ? 'combo' : 'clear',frame.combo)
+        if (settings.vibration && (frame.combo ?? 0)>=5) navigator.vibrate?.(16)
+      }
+      timer=window.setTimeout(()=>{ frameRequest=requestAnimationFrame(advance) },duration || 12)
     }
-    timer.push(window.setTimeout(()=>{
-      show(run!.board);busy.current=false;setAnimating(false);setCombo(0)
-    },at+30))
-    return ()=>timer.forEach(window.clearTimeout)
-  },[revision,reduced])
+    frameRequest=requestAnimationFrame(advance)
+    return ()=>{ window.clearTimeout(timer); if(frameRequest!==undefined)cancelAnimationFrame(frameRequest) }
+  },[revision,reduced,touch])
   useEffect(()=>{
     if (result==='active' || resultSeen.current===run!.id+':'+result) return
     resultSeen.current=run!.id+':'+result
@@ -147,7 +155,7 @@ export function Game({t,onBack,onPause}:{t:Translate;onBack:()=>void;onPause:()=
     <div className={'board-bezel '+(combo>=3 && settings.flashes && !reduced?'surge ':'')+(combo>=7 && settings.shake && !reduced?'shake':'')}>
       <div className="board-surface">
         <div ref={canvas} className="phaser-layer" aria-hidden="true"/>
-        <div className={'cell-grid '+(rendered?'rendered':'')} style={{'--n':level.size} as CSSProperties} aria-label={t('Игровое поле','Game board')}>
+        <div className={'cell-grid '+(rendered?'rendered':'')} style={{'--n':level.size} as CSSProperties} aria-label={t('Игровое поле','Game board')} aria-busy={animating}>
           {present.cells.map((gem,i)=>{
             const layer=present.layers[i], active=level.mask[Math.floor(i/level.size)][i%level.size]==='1'
             if(!active)return <span key={i}/>

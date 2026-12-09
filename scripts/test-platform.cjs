@@ -52,6 +52,36 @@ async function assertArtwork(page) {
   assert.fail('the hero art must remain visible behind the shader');
 }
 
+async function assertMobileScroll(page, context) {
+  const cdp = await context.newCDPSession(page);
+  const header = () => page.screenshot({clip: {x: 12, y: 14, width: 325, height: 80}, scale: 'css'});
+  const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: y == null ? [] : [{x: 210, y}],
+  });
+  async function drag(from, to) {
+    await touch('touchStart', from);
+    for (let step = 1; step <= 8; step++) {
+      await touch('touchMove', from + (to - from) * step / 8);
+      await new Promise(resolve => setTimeout(resolve, 35));
+    }
+  }
+  try {
+    const top = await header();
+    await drag(230, 510);
+    assert((await header()).equals(top), 'pulling past the top keeps the header in place');
+    await touch('touchEnd');
+
+    await drag(370, 140);
+    await touch('touchEnd');
+    assert(!(await header()).equals(top), 'a swipe still scrolls down through the catalog');
+
+    await drag(170, 680);
+    await touch('touchEnd');
+    assert((await header()).equals(top), 'the catalog can scroll back to the top');
+    assert.equal(await page.evaluate(() => window.scrollY), 0);
+  } finally { await cdp.detach(); }
+}
+
 test('desktop menu, favorites, genre preferences, Flame game and round recovery', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
   const page = await context.newPage();
@@ -94,6 +124,7 @@ test('mobile layout, preserved legacy save and offline launch from the Pages sub
     await app(page);
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await assertArtwork(page);
+    await assertMobileScroll(page, context);
     await page.evaluate(() => localStorage.setItem('after-siren-v1', JSON.stringify({ completed: { preserved: 42 } })));
     assert.equal((await snapshot(page)).games.survival.sectors, 1);
     await context.setOffline(true);

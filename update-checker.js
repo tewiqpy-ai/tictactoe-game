@@ -1,6 +1,14 @@
 (() => {
-  const CURRENT_VERSION = '1.2.5';
+  const CURRENT_VERSION = '1.2.6';
   const REPO = 'tewiqpy-ai/tictactoe-game';
+
+  function isNewerVersion(version) {
+    if (!/^\d+\.\d+\.\d+$/.test(version)) return false;
+    const available = version.split('.').map(Number);
+    const installed = CURRENT_VERSION.split('.').map(Number);
+    const changedPart = available.findIndex((part, index) => part !== installed[index]);
+    return changedPart !== -1 && available[changedPart] > installed[changedPart];
+  }
 
   async function checkForUpdate() {
     try {
@@ -10,7 +18,7 @@
       if (!res.ok) return null;
       const data = await res.json();
       const latestVersion = data.tag_name?.replace(/^v/, '');
-      if (!latestVersion || latestVersion === CURRENT_VERSION) return null;
+      if (!latestVersion || !isNewerVersion(latestVersion)) return null;
 
       const apkAsset = data.assets?.find(a => a.name.endsWith('.apk'));
       if (!apkAsset) return null;

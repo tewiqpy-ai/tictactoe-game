@@ -11,7 +11,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "sync": "npx cap sync android",
+    "prepare:web": "node prepare-web.cjs",
+    "sync": "npm run prepare:web && npx cap sync android",
     "build:apk": "cd android && ./gradlew assembleRelease"
   },
   "repository": {

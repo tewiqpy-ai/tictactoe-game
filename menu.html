@@ -1,399 +1,47 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Игры для тиктокерских</title>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
-<style>
-  :root {
-    --bg: #0a0e1a;
-    --surface: #141929;
-    --border: #1e2540;
-    --x-color: #00d4ff;
-    --o-color: #ff3d7f;
-    --text: #e0e6f0;
-    --text-dim: #5a6480;
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  ::selection { background: transparent; }
-
-  body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 40px 24px;
-    overflow-x: hidden;
-  }
-
-  .menu-title {
-    font-size: 2rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    margin-bottom: 48px;
-    text-align: center;
-    background: linear-gradient(90deg, #4a5580, #e0e6f0, #ffffff, #e0e6f0, #4a5580);
-    background-size: 200% 100%;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    animation: shimmer 3s ease-in-out infinite;
-  }
-
-  @keyframes shimmer {
-    0%, 100% { background-position: 200% center; }
-    50% { background-position: 0% center; }
-  }
-
-  .games-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 20px;
-    width: 100%;
-    max-width: 600px;
-  }
-
-  .game-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 28px 20px;
-    text-align: center;
-    cursor: pointer;
-    transition: all 0.25s ease;
-    text-decoration: none;
-    color: inherit;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 14px;
-    position: relative;
-    overflow: hidden;
-    animation: fadeIn 0.4s ease backwards;
-  }
-
-  .game-card:nth-child(1) { animation-delay: 0.1s; }
-  .game-card:nth-child(2) { animation-delay: 0.2s; }
-  .game-card:nth-child(3) { animation-delay: 0.3s; }
-
-  .game-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 14px;
-    opacity: 0;
-    transition: opacity 0.25s;
-  }
-
-  .game-card:hover {
-    transform: translateY(-6px);
-    border-color: var(--x-color);
-    box-shadow: 0 8px 32px rgba(0, 212, 255, 0.15);
-  }
-  .game-card:hover::before { opacity: 1; }
-
-  .game-card:active {
-    transform: translateY(-2px);
-  }
-
-  .game-icon {
-    width: 56px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 14px;
-    position: relative;
-    z-index: 1;
-  }
-
-  .game-icon svg {
-    width: 40px;
-    height: 40px;
-  }
-
-  .game-card.tictactoe .game-icon {
-    background: rgba(0, 212, 255, 0.1);
-  }
-  .game-card.tictactoe::before {
-    background: radial-gradient(circle at 50% 30%, rgba(0, 212, 255, 0.12), transparent 70%);
-  }
-  .game-card.tictactoe:hover {
-    border-color: var(--x-color);
-  }
-
-  .game-card.coming-soon .game-icon {
-    background: rgba(90, 100, 128, 0.15);
-    opacity: 0.5;
-  }
-  .game-card.coming-soon::before {
-    background: radial-gradient(circle at 50% 30%, rgba(90, 100, 128, 0.1), transparent 70%);
-  }
-  .game-card.coming-soon {
-    cursor: default;
-    opacity: 0.5;
-  }
-  .game-card.coming-soon:hover {
-    transform: none;
-    border-color: var(--border);
-    box-shadow: none;
-  }
-
-  .game-name {
-    font-size: 1rem;
-    font-weight: 700;
-    position: relative;
-    z-index: 1;
-  }
-
-  .game-badge {
-    font-size: 0.65rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    padding: 4px 10px;
-    border-radius: 6px;
-    background: var(--border);
-    color: var(--text-dim);
-    position: relative;
-    z-index: 1;
-  }
-
-  .game-card.tictactoe .game-badge {
-    background: rgba(0, 212, 255, 0.15);
-    color: var(--x-color);
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  @media (max-width: 400px) {
-    .menu-title { font-size: 1.5rem; }
-    .games-grid { grid-template-columns: 1fr 1fr; gap: 14px; }
-    .game-card { padding: 20px 14px; }
-    .game-icon { width: 44px; height: 44px; }
-    .game-icon svg { width: 32px; height: 32px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .menu-title { animation: none; }
-    .game-card { animation: none; opacity: 1; }
-  }
-
-  /* Auth */
-  .auth-container {
-    position: fixed;
-    top: 16px;
-    right: 16px;
-    z-index: 100;
-  }
-  .auth-login-btn {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 8px 16px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.2s;
-  }
-  .auth-login-btn:hover {
-    border-color: var(--x-color);
-    background: rgba(0, 212, 255, 0.05);
-  }
-  .auth-avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    cursor: pointer;
-    position: relative;
-    border: 2px solid var(--border);
-    overflow: visible;
-    transition: border-color 0.2s;
-  }
-  .auth-avatar:hover {
-    border-color: var(--x-color);
-  }
-  .auth-avatar img {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
-    display: block;
-  }
-  .auth-dropdown {
-    display: none;
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 14px 16px;
-    min-width: 200px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-    animation: fadeIn 0.2s ease;
-  }
-  .auth-dropdown.open {
-    display: block;
-  }
-  .auth-dropdown-name {
-    font-size: 0.88rem;
-    font-weight: 700;
-    margin-bottom: 2px;
-  }
-  .auth-dropdown-email {
-    font-size: 0.75rem;
-    color: var(--text-dim);
-    margin-bottom: 12px;
-    word-break: break-all;
-  }
-  .auth-dropdown-btn {
-    width: 100%;
-    background: transparent;
-    color: var(--text-dim);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    cursor: pointer;
-    font-family: inherit;
-    transition: all 0.15s;
-  }
-  .auth-dropdown-btn:hover {
-    border-color: var(--o-color);
-    color: var(--o-color);
-  }
-
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Крестики-нолики с ботом и космический кликер «Орбита».">
+  <meta name="theme-color" content="#16141f">
+  <title>Игры · Игры для тиктокерских</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="arcade.css">
 </head>
-<body>
-
-<div class="auth-container" id="auth-container"></div>
-
-<div class="menu-title">Игры для тиктокерских</div>
-
-<div class="games-grid">
-  <a href="tictactoe.html" class="game-card tictactoe">
-    <div class="game-icon">
-      <svg viewBox="0 0 100 100">
-        <line x1="10" y1="10" x2="90" y2="90" stroke="var(--x-color)" stroke-width="10" stroke-linecap="round"/>
-        <line x1="90" y1="10" x2="10" y2="90" stroke="var(--x-color)" stroke-width="10" stroke-linecap="round"/>
-        <circle cx="50" cy="50" r="28" fill="none" stroke="var(--o-color)" stroke-width="10" stroke-linecap="round"/>
-      </svg>
-    </div>
-    <div class="game-name">Крестики-Нолики</div>
-    <div class="game-badge">Играть</div>
-  </a>
-
-  <div class="game-card coming-soon">
-    <div class="game-icon">
-      <svg viewBox="0 0 100 100">
-        <rect x="10" y="10" width="35" height="35" rx="6" fill="none" stroke="var(--text-dim)" stroke-width="6"/>
-        <rect x="55" y="10" width="35" height="35" rx="6" fill="none" stroke="var(--text-dim)" stroke-width="6"/>
-        <rect x="10" y="55" width="35" height="35" rx="6" fill="none" stroke="var(--text-dim)" stroke-width="6"/>
-        <rect x="55" y="55" width="35" height="35" rx="6" fill="none" stroke="var(--text-dim)" stroke-width="6"/>
-      </svg>
-    </div>
-    <div class="game-name">Скоро</div>
-    <div class="game-badge">Скоро</div>
+<body class="">
+<header class="topbar wrap">
+  <a class="brand" href="menu.html"><span class="brand-icon" aria-hidden="true">✦</span> Игры для тиктокерских</a>
+  <nav aria-label="Навигация">
+    <a href="menu.html" aria-current="page">Игры</a>
+  </nav>
+  <div id="auth-container" class="auth-container">
+    <button class="auth-login" type="button" disabled>Войти через Google</button>
+    <p class="auth-status" role="status" hidden></p>
   </div>
-
-  <div class="game-card coming-soon">
-    <div class="game-icon">
-      <svg viewBox="0 0 100 100">
-        <polygon points="50,10 90,90 10,90" fill="none" stroke="var(--text-dim)" stroke-width="6" stroke-linejoin="round"/>
-      </svg>
-    </div>
-    <div class="game-name">Скоро</div>
-    <div class="game-badge">Скоро</div>
+</header>
+<main class="wrap menu">
+  <h1>Игровой зал<span class="accent">.</span></h1>
+  <p class="lead">Сыграй партию с ботом или запусти свою космическую станцию.</p>
+  <div class="game-cards">
+    <a class="game-card card-ttt" href="tictactoe.html">
+      <div class="game-art art-ttt" aria-hidden="true">
+        <div class="art-grid"><i>×</i><i></i><i>○</i><i></i><i>×</i><i></i><i>○</i><i></i><i>×</i></div>
+      </div>
+      <div class="card-copy"><h2>Крестики-нолики</h2><p>Три уровня сложности</p><span class="card-arrow" aria-hidden="true">↗</span></div>
+    </a>
+    <a class="game-card card-orbit" href="clicker-game.html">
+      <div class="game-art art-orbit" aria-hidden="true">
+        <span class="star star-a">✦</span><span class="star star-b">✧</span><span class="star star-c">✦</span>
+        <span class="orbit-ring"></span><span class="orbit-planet"></span>
+      </div>
+      <div class="card-copy"><h2>Орбита</h2><p>Кликер про космическую станцию</p><span class="card-arrow" aria-hidden="true">↗</span></div>
+    </a>
   </div>
-
-</div>
-
-
-<script>
-  const firebaseConfig = {
-    apiKey: "AIzaSyDylaym85cTkafDl5OitpEZKrUuwwJHn_w",
-    authDomain: "tictactoe-5ba18.firebaseapp.com",
-    projectId: "tictactoe-5ba18",
-    storageBucket: "tictactoe-5ba18.firebasestorage.app",
-    messagingSenderId: "23885470883",
-    appId: "1:23885470883:web:3289b4378c236767a47316"
-  };
-  firebase.initializeApp(firebaseConfig);
-  const auth = firebase.auth();
-  const db = firebase.firestore();
-  const provider = new firebase.auth.GoogleAuthProvider();
-
-  function updateAuthUI(user) {
-    const container = document.getElementById('auth-container');
-    if (!container) return;
-
-    if (user) {
-      const photo = user.photoURL || '';
-      container.innerHTML = `
-        <div class="auth-avatar" id="auth-avatar">
-          <img src="${photo}" alt="avatar" referrerpolicy="no-referrer">
-          <div class="auth-dropdown" id="auth-dropdown">
-            <div class="auth-dropdown-name">${user.displayName || ''}</div>
-            <div class="auth-dropdown-email">${user.email || ''}</div>
-            <button class="auth-dropdown-btn" id="auth-logout">Выйти</button>
-          </div>
-        </div>
-      `;
-      document.getElementById('auth-logout').onclick = () => auth.signOut();
-      document.getElementById('auth-avatar').onclick = (e) => {
-        e.stopPropagation();
-        document.getElementById('auth-dropdown').classList.toggle('open');
-      };
-      document.onclick = () => {
-        const dd = document.getElementById('auth-dropdown');
-        if (dd) dd.classList.remove('open');
-      };
-    } else {
-      container.innerHTML = `<button class="auth-login-btn" id="auth-login">Войти</button>`;
-      document.getElementById('auth-login').onclick = () => handleGoogleSignIn();
-    }
-  }
-
-  async function handleGoogleSignIn() {
-    // Check if running in Capacitor (Android app)
-    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication) {
-      try {
-        const result = await window.Capacitor.Plugins.FirebaseAuthentication.signInWithGoogle();
-        if (result && result.credential) {
-          const credential = firebase.auth.GoogleAuthProvider.credential(
-            result.credential.idToken || null,
-            result.credential.accessToken || null
-          );
-          await auth.signInWithCredential(credential);
-        }
-        return;
-      } catch (e) {
-        console.error('Native Google Sign-In error:', e);
-        // Fallback to web popup
-      }
-    }
-    // Web fallback
-    auth.signInWithPopup(provider).catch(e => console.error('Web Google Sign-In error:', e));
-  }
-
-  auth.onAuthStateChanged(updateAuthUI);
+</main>
+<script type="module" src="auth.js"></script>
+<script type="module">
+  if (window.Capacitor?.isNativePlatform?.()) import('./update-checker.js');
 </script>
-<script src="update-checker.js"></script>
-
 </body>
 </html>

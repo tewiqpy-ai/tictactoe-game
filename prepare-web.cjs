@@ -1,0 +1,12 @@
+const { copyFileSync, mkdirSync } = require('node:fs');
+const { join } = require('node:path');
+
+const assets = [
+  'index.html', 'menu.html', 'tictactoe.html', 'history.html', 'clicker-game.html',
+  'arcade.css', 'favicon.svg', 'auth.js', 'firebase-config.js', 'tictactoe.js',
+  'orbit.js', 'update-checker.js'
+];
+
+const destination = join(__dirname, 'www');
+mkdirSync(destination, { recursive: true });
+for (const asset of assets) copyFileSync(join(__dirname, asset), join(destination, asset));

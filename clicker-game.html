@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Заряжай реактор, автоматизируй добычу и выводи станцию на новые орбиты.">
-  <meta name="theme-color" content="#16141f">
-  <title>Орбита · Игры для тиктокерских</title>
+  <meta name="description" content="Укрепляй убежище и открывай маршруты по заражённому городу.">
+  <meta name="theme-color" content="#171b17">
+  <title>После сирены · Игры для тиктокерских</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="arcade.css">
 </head>
-<body class="">
+<body class="survival">
 <header class="topbar wrap">
   <a class="brand" href="menu.html"><span class="brand-icon" aria-hidden="true">✦</span> Игры для тиктокерских</a>
   <nav aria-label="Навигация">
@@ -20,64 +20,93 @@
     <p class="auth-status" role="status" hidden></p>
   </div>
 </header>
-<main class="wrap inner orbit-page">
+<main class="wrap inner shelter-page">
   <a class="back-link" href="menu.html">← Все игры</a>
   <div class="game-heading">
-    <h1>Орбита<span class="accent">.</span></h1>
-    <button class="button secondary" type="button" id="open-launch-log">Журнал запусков</button>
+    <h1>После сирены<span class="accent">.</span></h1>
+    <button class="button secondary" type="button" id="open-launch-log">Журнал районов</button>
   </div>
-  <p class="lead">Заряжай реактор и подготовь станцию к запуску.</p>
+  <p class="lead">Город заражён. Собирай припасы, укрепляй убежище и открывай безопасные пути между районами.</p>
+  <nav class="shelter-nav" aria-label="Убежище">
+    <a href="#route-panel">Маршрут</a><a href="#upgrade-panel">Постройки</a>
+    <a href="#expedition-panel">Вылазки</a><a href="#mission-panel">Радио</a>
+  </nav>
   <div class="orbit-layout">
-    <section class="panel reactor-panel" aria-labelledby="reactor-title">
-      <h2 id="reactor-title">Реактор</h2>
+    <section class="panel reactor-panel" aria-labelledby="shelter-title">
+      <h2 id="shelter-title">Убежище</h2>
       <dl class="stat-strip power-stats">
-        <div><dt>Энергия</dt><dd id="energy">0</dd></div>
+        <div><dt>Припасы</dt><dd id="energy">0</dd></div>
         <div><dt>За клик</dt><dd id="per-click">+1</dd></div>
         <div><dt>В секунду</dt><dd id="per-second">0</dd></div>
       </dl>
       <div class="reactor-stage">
-        <button class="reactor-button" id="charge" type="button" aria-label="Зарядить реактор"><span aria-hidden="true">✦</span></button>
+        <button class="reactor-button cache-button" id="charge" type="button" aria-label="Собрать припасы"><span class="supply-crate" aria-hidden="true"></span></button>
       </div>
-      <button class="button primary" id="charge-text" type="button">Зарядить реактор</button>
-      <p class="muted" id="orbit-notice" role="status">Прогресс сохраняется в этом браузере.</p>
+      <button class="button primary" id="charge-text" type="button">Собрать припасы</button>
+      <p class="muted" id="orbit-notice" role="status">Прогресс сохраняется на этом устройстве.</p>
       <section class="boost-panel" aria-labelledby="boost-title">
-        <h3 id="boost-title">Форсаж</h3>
-        <p class="muted">30 нажатий заряжают форсаж на 20 секунд. Он утроит энергию за клик и удвоит автоматическую выработку.</p>
+        <h3 id="boost-title">Аврал</h3>
+        <p class="muted">30 нажатий готовят аврал. На 20 секунд клики дают втрое больше припасов, а постройки собирают вдвое быстрее.</p>
         <progress id="boost-progress" value="0" max="30" aria-labelledby="boost-title"></progress>
-        <p class="muted" id="boost-status">Заряд 0 / 30</p>
-        <button class="button secondary" id="activate-boost" type="button" disabled>Включить форсаж</button>
+        <p class="muted" id="boost-status">Готовность 0 / 30</p>
+        <button class="button secondary" id="activate-boost" type="button" disabled>Организовать аврал</button>
       </section>
     </section>
     <aside class="orbit-side">
-      <section class="panel launch-panel" aria-labelledby="launch-title">
-        <h2 id="launch-title">Первый запуск</h2>
-        <p id="launch-description" class="muted">Накопи энергию для выхода на орбиту.</p>
-        <progress id="launch-progress" value="0" max="200" aria-labelledby="launch-title"></progress>
-        <p id="launch-meter" class="muted">0 / 200 энергии</p>
-        <p id="launch-requirement" class="muted" hidden></p>
-        <button class="button primary" id="launch" type="button" disabled>Запустить станцию</button>
+      <section class="panel launch-panel" id="route-panel" aria-labelledby="launch-title">
+        <p class="chapter-label" id="chapter-label"></p>
+        <h2 id="launch-title">Тихий двор</h2>
+        <p id="launch-description" class="muted"></p>
+        <div id="route-checklist">
+          <progress id="launch-progress" value="0" max="120" aria-label="Припасы для открытия маршрута"></progress>
+          <ul class="requirements">
+            <li id="launch-meter"></li>
+            <li id="intel-requirement" hidden></li>
+            <li id="launch-requirement" hidden></li>
+          </ul>
+          <button class="button secondary" id="required-upgrade" type="button" hidden></button>
+          <p class="muted" id="next-step" hidden></p>
+          <a class="back-link" id="intel-help" href="#expedition-panel" hidden>Как получить сведения ↓</a>
+          <button class="button primary route-action" id="launch" type="button" disabled>Открыть маршрут</button>
+        </div>
       </section>
-      <section class="panel upgrades-panel" aria-labelledby="upgrades-title">
-        <h2 id="upgrades-title">Модули станции</h2>
+      <section class="panel upgrades-panel" id="upgrade-panel" aria-labelledby="upgrades-title">
+        <h2 id="upgrades-title">Постройки</h2>
         <ul class="upgrade-list" id="upgrade-list"></ul>
-      </section>
-      <section class="panel" aria-labelledby="mission-title">
-        <h2 id="mission-title" tabindex="-1">Задания станции</h2>
-        <p class="muted" id="mission-status" hidden>Все задания выполнены.</p>
-        <ul class="upgrade-list" id="mission-list"></ul>
       </section>
     </aside>
   </div>
+  <div class="shelter-logistics">
+    <section class="panel" id="expedition-panel" aria-labelledby="expedition-title">
+      <h2 id="expedition-title">Вылазки за периметр</h2>
+      <p class="muted" id="intel-balance">Сведения в запасе · 0</p>
+      <p class="muted" id="intel-quota"></p>
+      <p class="street-condition" id="street-condition"></p>
+      <p class="muted" id="active-sortie"></p>
+      <button class="button primary" id="claim-sortie" type="button" hidden>Принять отчёт</button>
+      <ul class="upgrade-list" id="expedition-list"></ul>
+    </section>
+    <section class="panel" id="mission-panel" aria-labelledby="mission-title">
+      <h2 id="mission-title" tabindex="-1">Задания по радио</h2>
+      <p class="muted">Два задания обновляются каждый день. За выполнение можно забрать сведения.</p>
+      <ul class="upgrade-list" id="mission-list"></ul>
+    </section>
+    <section class="panel" id="project-panel" aria-labelledby="project-title" hidden>
+      <h2 id="project-title">Проекты убежища</h2>
+      <p class="muted">Постоянные улучшения за сведения.</p>
+      <ul class="upgrade-list" id="project-list"></ul>
+    </section>
+  </div>
   <dialog class="panel launch-dialog" id="launch-log" aria-labelledby="launch-log-title">
     <div class="dialog-heading">
-      <h2 id="launch-log-title">Журнал запусков</h2>
+      <h2 id="launch-log-title">Журнал районов</h2>
       <form method="dialog"><button class="button secondary" autofocus>Закрыть</button></form>
     </div>
-    <p class="muted" id="launch-log-empty">Здесь появятся пройденные этапы после первого запуска.</p>
+    <p class="muted" id="launch-log-empty">Открой первый маршрут, чтобы добавить его в журнал.</p>
     <ol class="history-list" id="launch-log-items"></ol>
   </dialog>
 </main>
 <script type="module" src="auth.js"></script>
-<script src="orbit.js" defer></script>
+<script type="module" src="survival.js"></script>
 </body>
 </html>

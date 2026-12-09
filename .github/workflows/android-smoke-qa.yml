@@ -17,6 +17,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install Android emulator system image
+        run: |
+          test -e /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          manager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          if [[ -z "$manager" ]]; then
+            curl -fsSL --retry 2 -o "$RUNNER_TEMP/cmdline-tools.zip" https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+            unzip -q "$RUNNER_TEMP/cmdline-tools.zip" -d "$RUNNER_TEMP/android-cli"
+            manager="$RUNNER_TEMP/android-cli/cmdline-tools/bin/sdkmanager"
+          fi
+          "$manager" --sdk_root="$sdk" 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
+          printf 'no\n' | "${manager%/*}/avdmanager" create avd --force --name arcade-ci --package 'system-images;android-35;google_apis;x86_64'
+          printf '%s\n' "$sdk/platform-tools" >> "$GITHUB_PATH"
       - name: Build signed release APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -30,12 +44,6 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease testReleaseUnitTest
-      - name: Install Android emulator system image
-        run: |
-          test -e /dev/kvm
-          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          sdkmanager 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64'
-          printf 'no\n' | avdmanager create avd --force --name arcade-ci --package 'system-images;android-35;google_apis;x86_64'
       - name: Install and exercise app on Android 15
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd arcade-ci -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &

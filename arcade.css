@@ -107,22 +107,28 @@ button:disabled { opacity: .58; }
   line-height: 1; border-radius: .38rem;
 }
 .art-grid i:nth-child(3), .art-grid i:nth-child(7) { color: var(--o-color); }
-.art-orbit { background: radial-gradient(ellipse at 48% 45%, #533b68, #2b233e 75%); isolation: isolate; }
-.orbit-planet {
-  width: clamp(100px, 15vw, 176px); aspect-ratio: 1; border-radius: 50%;
-  background: repeating-linear-gradient(165deg, transparent 0 13%, #37244340 14% 20%),
-    radial-gradient(at 27% 18%, #ffe1a0, #cd859a 45%, #694977 78%);
-  box-shadow: 0 0 2.5rem #d99db03b; transition: transform .25s;
+.art-bunker {
+  isolation: isolate; align-items: end;
+  background: radial-gradient(ellipse at 61% 34%, #b29d57 0%, #665e3d 30%, #2a342c 78%);
 }
-.game-card:hover .orbit-planet { transform: scale(1.06); }
-.orbit-ring {
-  position: absolute; z-index: 1; width: 61%; height: 34%; transform: rotate(-19deg);
-  border: 2px solid #f7d8a4c9; border-top-color: #f7d8a458; border-radius: 50%;
+.art-bunker::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: repeating-linear-gradient(0deg, #1a1b181f 0 1px, transparent 1px 5px);
 }
-.star { color: #f2d89f; position: absolute; }
-.star-a { left: 18%; top: 26%; font-size: 1.3rem; }
-.star-b { right: 17%; top: 25%; font-size: .95rem; }
-.star-c { right: 22%; bottom: 19%; font-size: .7rem; }
+.bunker-skyline {
+  position: absolute; inset: 18% 0 0; background: #384135;
+  clip-path: polygon(0 100%, 0 63%, 7% 63%, 7% 49%, 15% 49%, 15% 70%, 25% 70%, 25% 44%, 34% 44%, 34% 30%, 37% 30%, 37% 44%, 44% 44%, 44% 66%, 54% 66%, 54% 51%, 68% 51%, 68% 27%, 73% 27%, 73% 39%, 79% 39%, 79% 64%, 89% 64%, 89% 47%, 96% 47%, 96% 62%, 100% 62%, 100% 100%);
+}
+.bunker-building {
+  position: relative; width: min(60%, 300px); height: 57%; display: grid; place-items: end center;
+  background: repeating-linear-gradient(0deg, #20271f 0 22px, #2c382d 22px 24px);
+  clip-path: polygon(0 100%, 0 67%, 26% 19%, 71% 19%, 100% 66%, 100% 100%);
+}
+.bunker-building i {
+  height: 57%; width: 30%; border: .3rem solid #505843; border-bottom: 0;
+  border-radius: 48% 48% 0 0; background: linear-gradient(90deg, #54492b, #d6af57 48%, #776139);
+  box-shadow: 0 -7px 25px #e6b95a66;
+}
 .card-copy { position: relative; padding: 1.2rem 3.5rem 1.3rem 1.25rem; }
 .card-copy p { margin-top: .35rem; color: var(--muted); }
 .card-arrow { position: absolute; right: 1.25rem; top: 1.05rem; font-size: 1.55rem; color: var(--accent); }
@@ -217,6 +223,65 @@ progress { display: block; width: 100%; height: .7rem; margin-top: .85rem; accen
 .upgrade-info { display: grid; gap: .15rem; }
 .upgrade-info small { font-size: .78rem; }
 .upgrade-buy { min-width: 4.25rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.survival {
+  --surface: #252c24;
+  --raised: #313a2d;
+  --border: #475444;
+  --text: #f7f1e2;
+  --muted: #c9cbbb;
+  --accent: #e8c479;
+  color: var(--text);
+  background: radial-gradient(ellipse at 70% 8%, #303b2b, #171b17 65%);
+}
+.shelter-nav { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.35rem; }
+.shelter-nav a {
+  padding: .65rem .85rem; min-height: 44px; display: inline-flex; align-items: center;
+  border: 1px solid var(--border); border-radius: .55rem; background: var(--surface);
+}
+.shelter-nav a:hover { color: var(--accent); border-color: var(--accent); }
+.survival .orbit-layout { margin-top: .9rem; }
+.survival .reactor-stage { min-height: clamp(195px, 28vw, 275px); }
+.survival .reactor-stage::before {
+  background: linear-gradient(90deg, #c0cb9e1d 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(#c0cb9e1d 1px, transparent 1px) 0 0 / 24px 24px;
+}
+.survival .reactor-stage::after { background: radial-gradient(circle, #dacc8b29, transparent 67%); }
+.survival .cache-button {
+  --diameter: clamp(120px, 24vw, 170px);
+  border-radius: 1rem; border-color: #80936a;
+  background: linear-gradient(145deg, #3e4e36, #242c22);
+  box-shadow: 0 0 0 .45rem #a2b38b19, inset 0 0 1.5rem #cfddab1a;
+}
+.supply-crate {
+  display: block; position: relative; width: 62%; height: 43%;
+  border: 3px solid #bdac74; border-radius: .2rem;
+  background: repeating-linear-gradient(135deg, #84764a 0 9px, #443e2a 9px 18px);
+  box-shadow: 0 .45rem #171c16;
+}
+.supply-crate::after {
+  content: "+"; position: absolute; inset: 15% 30%; display: grid; place-items: center;
+  background: #272d23; border: 1px solid #bdac74; color: var(--accent); font-size: clamp(1.2rem, 3vw, 1.8rem);
+}
+.survival .boost-panel { margin-top: 1rem; }
+.chapter-label { color: var(--accent); font-size: .86rem; margin-bottom: .35rem; font-weight: 700; }
+.requirements { list-style: none; padding: 0; margin: .65rem 0 0; display: grid; gap: .35rem; font-size: .92rem; color: var(--muted); }
+.requirements .met { color: #c4dda9; }
+#required-upgrade { margin-top: .75rem; }
+#next-step { margin-top: .4rem; font-size: .87rem; }
+#intel-help { margin: .15rem 0 0; color: var(--accent); }
+.route-action { display: flex; width: 100%; }
+.shelter-logistics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 1rem; align-items: start; margin-top: 1rem;
+}
+.shelter-logistics section > p { margin-top: .45rem; }
+.shelter-logistics .street-condition {
+  padding: .5rem .65rem; border-inline-start: 2px solid var(--accent);
+  background: var(--raised); color: var(--text); font-size: .88rem; line-height: 1.5;
+}
+.shelter-logistics .button { margin-top: .6rem; }
+.survival .panel[id] { scroll-margin-block: 1rem; }
+.survival .upgrade-buy { padding-inline: .65rem; }
 @media (max-width: 690px) {
   .wrap { width: calc(100% - 2rem); }
   .topbar { grid-template-columns: 1fr auto; gap: .2rem .55rem; }
@@ -225,6 +290,7 @@ progress { display: block; width: 100%; height: .7rem; margin-top: .85rem; accen
   .auth-login, .auth-account > summary { font-size: .84rem; padding-inline: .5rem; }
   .brand { font-size: .88rem; }
   .brand-icon { width: 1.65rem; height: 1.65rem; flex-basis: 1.65rem; }
+  .shelter-nav a { font-size: .88rem; padding-inline: .5rem; }
   .game-cards, .ttt-layout, .orbit-layout { grid-template-columns: 1fr; }
   .match-panel { grid-row: 1; }
   .ttt-layout.playing .match-panel { grid-row: auto; }

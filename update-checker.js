@@ -1,5 +1,5 @@
 (() => {
-  const CURRENT_VERSION = '1.3.0';
+  const CURRENT_VERSION = '1.2.6';
   const REPO = 'tewiqpy-ai/tictactoe-game';
 
   function isNewerVersion(version) {

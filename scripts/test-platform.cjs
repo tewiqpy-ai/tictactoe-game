@@ -61,7 +61,7 @@ test('desktop menu, favorites, genre preferences, Flame game and round recovery'
     await page.getByText('После сирены', { exact: false }).first().waitFor();
     assert.match(page.url(), /\/hub\/$/);
     await page.getByRole('button', { name: 'В избранное', exact: true }).first().click();
-    await page.waitForFunction(async () => JSON.parse(await window.ArcadePortal.snapshot()).favorites.length === 1);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('arcade-launcher-v1'))?.favorites.length === 1);
     await page.getByRole('button', { name: 'Избранное', exact: true }).click();
     await page.waitForURL('**/#/favorites');
     assert.equal((await snapshot(page)).favorites.length, 1);
@@ -70,7 +70,10 @@ test('desktop menu, favorites, genre preferences, Flame game and round recovery'
     await app(page, 'hub/#/play/ttt');
     await page.getByRole('button', { name: 'New match' }).click();
     await page.getByRole('button', { name: 'Cell 5', exact: true }).click();
-    await page.waitForFunction(async () => JSON.parse(await window.ArcadePortal.snapshot()).ttt.round.cells.filter(Boolean).length === 2);
+    await page.waitForFunction(() => {
+      const round = JSON.parse(localStorage.getItem('arcade-ttt-v1'))?.round;
+      return round?.turn === 'X' && round.cells.filter(Boolean).length === 2;
+    });
     const round = (await snapshot(page)).ttt.round;
     assert.equal(round.cells[4], 'X');
     await page.reload();

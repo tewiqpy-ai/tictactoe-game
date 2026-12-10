@@ -38,7 +38,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANDROID_RELEASE: ${{ inputs.android_release }}
         run: |
-          date="$(gh release view "$ANDROID_RELEASE" --json isDraft,isPrerelease,publishedAt +            --jq 'select(.isDraft == false and .isPrerelease == false) | .publishedAt')"
+          date="$(gh release view "$ANDROID_RELEASE" --json isDraft,isPrerelease,publishedAt \
+            --jq 'select(.isDraft == false and .isPrerelease == false) | .publishedAt')"
           test -n "$date"
           ARCADE_RELEASE_DATE="$date" node scripts/release-android.cjs prepare "$ANDROID_RELEASE"
       - run: flutter analyze && flutter test

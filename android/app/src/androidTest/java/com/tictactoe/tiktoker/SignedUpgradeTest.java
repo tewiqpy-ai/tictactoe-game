@@ -34,7 +34,8 @@ public class SignedUpgradeTest {
                 })()
                 """);
             await(app, "window.upgradeFixtureSaved === true");
-            SystemClock.sleep(1500);
+            // Chromium batches Local Storage writes before the fixture is copied out of the stopped app.
+            SystemClock.sleep(6000);
         }
     }
 

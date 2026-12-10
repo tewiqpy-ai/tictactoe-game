@@ -390,8 +390,8 @@ test('Android update dialog handles progress, cancel, retry and installer permis
   const context = await browser.newContext({ serviceWorkers: 'block' });
   await context.addInitScript(() => {
     let listeners = [];
-    let state = { status: 'idle', versionName: '1.4.0', versionCode: 11, received: 0, speed: 0, allowed: false };
-    const update = { versionName: '1.4.1', versionCode: 12, bytes: 10485760,
+    let state = { status: 'idle', versionName: '1.3.1', versionCode: 11, received: 0, speed: 0, allowed: false };
+    const update = { versionName: '1.3.2', versionCode: 12, bytes: 10485760,
       notes: '<img src=x onerror=alert(1)>', compatibility: 'Android 7+' };
     const change = value => {
       state = { ...state, ...value };
@@ -415,7 +415,7 @@ test('Android update dialog handles progress, cancel, retry and installer permis
     await app(page, 'hub/index.html#/settings/about');
     await page.getByRole('button', { name: 'Проверить обновления' }).click();
     const dialog = page.getByRole('dialog', { name: 'Доступно обновление' });
-    await dialog.getByText('1.4.0 → 1.4.1 · 10 МБ').waitFor();
+    await dialog.getByText('1.3.1 → 1.3.2 · 10 МБ').waitFor();
     assert.equal(await dialog.locator('img').count(), 0);
     await dialog.getByRole('button', { name: 'Обновить', exact: true }).click();
     await dialog.getByText('50% · 5 МБ из 10 МБ · 2 МБ/с').waitFor();

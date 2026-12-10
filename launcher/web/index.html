@@ -19,16 +19,31 @@
 <body>
   <div id="loading" role="status">
     <strong>Игры для тиктокерских</strong>
-    <span>Загружаем игры…</span>
+    <span id="loading-message">Загружаем игры…</span>
+    <button id="startup-retry" type="button" hidden>Повторить запуск</button>
     <a href="../legacy-menu.html">Открыть прежнее меню</a>
   </div>
   <script type="module">
-    import '../platform-bridge.mjs';
-    globalThis.addEventListener('flutter-first-frame', () => document.querySelector('#loading')?.remove(), {once:true});
-    const boot = document.createElement('script');
-    boot.src = './flutter_bootstrap.js';
-    document.body.append(boot);
-    if ('serviceWorker' in navigator && !globalThis.Capacitor?.isNativePlatform()) {
+    const showStartupError = () => {
+      const message = document.querySelector('#loading-message');
+      if (!message) return;
+      message.textContent = 'Каталог не загрузился. Повторите запуск или откройте прежнее меню.';
+      document.querySelector('#startup-retry').hidden = false;
+    };
+    const timeout = setTimeout(showStartupError, 15000);
+    document.querySelector('#startup-retry').addEventListener('click', () => location.reload());
+    globalThis.addEventListener('arcade-startup-error', showStartupError);
+    globalThis.addEventListener('flutter-first-frame', () => {
+      clearTimeout(timeout);
+      document.querySelector('#loading')?.remove();
+    }, {once:true});
+    import('../platform-bridge.mjs').then(() => {
+      const boot = document.createElement('script');
+      boot.src = './flutter_bootstrap.js';
+      boot.addEventListener('error', showStartupError);
+      document.body.append(boot);
+    }).catch(showStartupError);
+    if ('serviceWorker' in navigator && !globalThis.Capacitor?.isNativePlatform?.()) {
       navigator.serviceWorker.register('../platform-sw.js').catch(() => {});
     }
   </script>

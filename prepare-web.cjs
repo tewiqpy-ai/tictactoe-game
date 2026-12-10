@@ -4,7 +4,7 @@ const { join } = require('node:path');
 const assets = [
   'index.html', 'menu.html', 'tictactoe.html', 'history.html', 'clicker-game.html',
   'arcade.css', 'favicon.svg', 'auth.js', 'firebase-config.js', 'tictactoe.js',
-  'survival-content.js', 'survival.js', 'update-checker.js'
+  'survival-content.js', 'survival.js', 'android-updates.mjs', 'android-updates.css', 'release-info.json'
 ];
 
 const destination = join(__dirname, 'www');

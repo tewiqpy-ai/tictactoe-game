@@ -1,0 +1,15 @@
+#app-update{color-scheme:dark;box-sizing:border-box;width:min(440px,calc(100vw - 28px));max-height:85dvh;
+  overflow:auto;margin:auto;padding:20px;border:1px solid #494263;border-radius:20px;background:#171827;color:#f4f3fc;
+  font:15px/1.45 system-ui,sans-serif}
+#app-update::backdrop{background:#080a13c9}
+#app-update h2{margin:10px 0 0;font-size:23px}
+#app-update p{margin:8px 0;color:#d0ccdf;font-variant-numeric:tabular-nums}
+#app-update pre{margin:14px 0;max-height:24dvh;overflow:auto;padding:12px;border-radius:10px;background:#10121e;
+  font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+#app-update progress{display:block;width:100%;accent-color:#af98ff}
+#app-update .update-mark{display:grid;place-items:center;width:42px;height:42px;background:#2c2549;border-radius:12px;
+  color:#d5c7ff;font-size:25px}
+#app-update .update-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
+#app-update button{padding:10px 14px;min-height:44px;background:#23243a;color:#f4f3fc;border:1px solid #5a5371;
+  border-radius:10px;font:inherit}
+#app-update button[data-action=primary]{background:#c2b1ff;color:#160f29;border-color:#c2b1ff;font-weight:650}

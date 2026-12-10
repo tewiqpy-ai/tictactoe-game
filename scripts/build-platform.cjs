@@ -36,8 +36,8 @@ copyFileSync(join(root, 'platform-bridge.mjs'), join(site, 'platform-bridge.mjs'
 copyFileSync(join(site, 'menu.html'), join(site, 'legacy-menu.html'));
 const redirect = '<!doctype html><html lang="ru"><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<meta http-equiv="refresh" content="0;url=hub/"><title>Игры для тиктокерских</title>' +
-  '<a href="hub/">Открыть игры</a></html>\n';
+  '<meta http-equiv="refresh" content="0;url=hub/index.html"><title>Игры для тиктокерских</title>' +
+  '<a href="hub/index.html">Открыть игры</a></html>\n';
 for (const entry of ['index.html', 'menu.html']) writeFileSync(join(site, entry), redirect);
 writeFileSync(join(site, '.nojekyll'), '');
 

@@ -16,7 +16,7 @@
     "test:platform": "node --test scripts/test-platform.cjs",
     "test:siren": "node --test siren/engine.test.mjs",
     "sync:platform": "npm run build:platform && npx cap sync android",
-    "sync": "npm run prepare:web && npx cap sync android",
+    "sync": "npm run sync:platform",
     "build:apk": "cd android && ./gradlew assembleRelease"
   },
   "repository": {

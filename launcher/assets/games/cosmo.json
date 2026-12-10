@@ -10,7 +10,7 @@
   "theme": "49C6FF",
   "version": "1.0.0",
   "platforms": ["web", "android"],
-  "entry": "cosmo-match/",
+  "entry": "cosmo-match/index.html",
   "save": "cosmo-match/save/journey",
   "feed": ["levels"],
   "offline": true,

@@ -3,74 +3,168 @@ name: Build & Release Android
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested APK and OTA manifest from main
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: android-stable
+  cancel-in-progress: false
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+  native-tests:
+    if: ${{ !contains(github.ref_name, '-') }}
+    uses: ./.github/workflows/android-validation.yml
 
-      - name: Setup JDK 21
-        uses: actions/setup-java@v4
+  build:
+    needs: native-tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      ANDROID_STABLE_CERT_SHA256: ${{ vars.ANDROID_STABLE_CERT_SHA256 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Confirm stable release configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin="${ANDROID_STABLE_CERT_SHA256,,}"
+          if [[ ! "$pin" =~ ^[0-9a-f]{64}$ || "$pin" == "fb040556c0ab81f3e078c4abe81a30c67cc2d13afeff8f1cb0999d8745f5d4f8" ]]; then
+            echo "::error::Stable releases require a configured signing certificate after recovery from the exposed historical key."
+            exit 1
+          fi
+          tag="$(node -p "'v' + require('./release-info.json').versionName")"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then test "$GITHUB_REF_NAME" = "$tag"; fi
+          echo "ARCADE_RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          node scripts/release-android.cjs prepare "$tag"
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install dependencies
-        run: |
-          npm ci
-          npm ci --prefix cosmo-match
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.2'
           cache: true
-
-      - name: Confirm version
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          grep -Fq "versionName \"$version\"" android/app/build.gradle
-          grep -Fq "version: $version+" launcher/pubspec.yaml
-
-      - name: Decode keystore
+      - run: |
+          npm ci
+          npm ci --prefix cosmo-match
+          sdkmanager 'build-tools;36.0.0'
+      - run: flutter analyze && flutter test
+        working-directory: launcher
+      - run: |
+          npm run test:siren
+          npm test --prefix cosmo-match
+          npm run verify:levels --prefix cosmo-match
+          npm run sync:platform
+          npx playwright install --with-deps chromium
+          npm run test:platform
+      - name: Build signed APK and AAB
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > android/app/tictactoe-release.keystore
-
-      - name: Build platform and sync Capacitor
-        run: npm run sync:platform
-
-      - name: Build signed APK and AAB
-        working-directory: android
-        env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ vars.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/arcade-signing.keystore
+          ANDROID_LINEAGE_BASE64: ${{ secrets.ANDROID_LINEAGE_BASE64 }}
+          ANDROID_LINEAGE_PATH: ${{ runner.temp }}/arcade-signing.lineage
+        shell: bash
         run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease bundleRelease
-
-      - name: Get version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
-
-      - name: Create GitHub Release
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_PASSWORD" && test -n "$ANDROID_LINEAGE_BASE64"
+          umask 077
+          trap 'rm -f -- "$ANDROID_KEYSTORE_PATH" "$ANDROID_LINEAGE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          printf '%s' "$ANDROID_LINEAGE_BASE64" | base64 --decode > "$ANDROID_LINEAGE_PATH"
+          cd android
+          bash gradlew :app:assembleRelease :app:bundleRelease :app:assembleDebug :app:assembleDebugAndroidTest
+          apk="app/build/outputs/apk/release/app-release.apk"
+          sign_args=(
+            --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "${ANDROID_KEY_ALIAS:-tictactoe}"
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD
+            --lineage "$ANDROID_LINEAGE_PATH" --rotation-min-sdk-version 28
+            --v1-signing-enabled false --v2-signing-enabled false
+            --out "$RUNNER_TEMP/arcade-rotated.apk" "$apk"
+          )
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign "${sign_args[@]}"
+          mv "$RUNNER_TEMP/arcade-rotated.apk" "$apk"
+          test_sign_args=(
+            --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "${ANDROID_KEY_ALIAS:-tictactoe}"
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD
+            --out "$RUNNER_TEMP/arcade-rotated-test.apk"
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          )
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign "${test_sign_args[@]}"
+      - name: Verify the release APK and create metadata
+        run: |
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          node scripts/release-android.cjs verify "$ARCADE_RELEASE_TAG" "$apk" "$tools/aapt" "$tools/apksigner"
+      - name: Prepare upgrade fixture
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ github.ref_name }}" \
-            android/app/build/outputs/apk/release/app-release.apk \
-            android/app/build/outputs/bundle/release/app-release.aab \
-            --title "v${{ steps.version.outputs.VERSION }}" \
-            --generate-notes \
-            --verify-tag
+          latest="$(gh release view --json tagName --jq .tagName)"
+          gh release download "$latest" --pattern app-release.apk --dir "$RUNNER_TEMP/arcade-previous"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash scripts/check-signed-upgrade.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arcade-signed-candidate
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+            app-release.apk.sha256
+      - name: Publish stable release and update manifest
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.ref == 'refs/heads/main' && inputs.publish)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$ARCADE_RELEASE_TAG"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$tag"
+            if tag_sha="$(gh api "$ref" --jq .object.sha 2>/dev/null)"; then
+              test "$tag_sha" = "$GITHUB_SHA"
+            else
+              gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+            fi
+          fi
+          if gh release view "$tag" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/arcade-is-draft"; then
+            test "$(cat "$RUNNER_TEMP/arcade-is-draft")" = 'true'
+          else
+            gh release create "$tag" --title "$tag" --notes-file release-notes.md --verify-tag --draft
+          fi
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          gh release upload "$tag" "$apk" "$bundle" app-release.apk.sha256 --clobber
+          expected="sha256:$(cut -d' ' -f1 app-release.apk.sha256)"
+          actual="$(gh release view "$tag" --json assets --jq '.assets[] | select(.name == "app-release.apk") | .digest')"
+          test "$actual" = "$expected"
+          gh release upload "$tag" update.json --clobber
+          gh release edit "$tag" --draft=false --latest
+          manifest="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/update.json"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --location "$manifest" --output "$RUNNER_TEMP/arcade-published-update.json"
+          cmp update.json "$RUNNER_TEMP/arcade-published-update.json"
+          gh workflow run platform-pages.yml --ref main -f android_release="$tag"

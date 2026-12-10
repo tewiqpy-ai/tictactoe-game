@@ -3,6 +3,7 @@ const { createServer } = require('node:http');
 const { after, before, test } = require('node:test');
 const { chromium, devices } = require('playwright');
 const { serve } = require('./serve-platform.cjs');
+const { server: capacitorServer } = require('../capacitor.config.json');
 
 const server = createServer(serve);
 let browser, base;
@@ -17,11 +18,16 @@ after(async () => {
   server.close();
 });
 
-async function app(page, url = 'hub/') {
+async function app(page, url = 'hub/', touch = false) {
   await page.goto(base + url);
   await page.locator('flt-glass-pane').waitFor({ state: 'attached' });
   await page.waitForFunction(() => !document.querySelector('#loading'));
-  await page.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click());
+  const accessibility = page.getByRole('button', { name: 'Enable accessibility' });
+  if (touch) {
+    if (await accessibility.count()) await accessibility.tap({ force: true });
+  } else {
+    await page.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click());
+  }
 }
 
 const bridge = (page, action, args = {}) => page.evaluate(
@@ -89,11 +95,11 @@ test('desktop menu, favorites, genre preferences, Flame game and round recovery'
     await app(page, 'menu.html');
     await page.getByRole('button', { name: 'Следующая игра' }).click();
     await page.getByText('После сирены', { exact: false }).first().waitFor();
-    assert.match(page.url(), /\/hub\/$/);
+    assert.match(page.url(), /\/hub\/index\.html$/);
     await page.getByRole('button', { name: 'В избранное', exact: true }).first().click();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('arcade-launcher-v1'))?.favorites.length === 1);
     await page.getByRole('button', { name: 'Избранное', exact: true }).click();
-    await page.waitForURL('**/#/favorites');
+    await page.waitForURL('**/hub/index.html#/favorites');
     assert.equal((await snapshot(page)).favorites.length, 1);
     await bridge(page, 'preferences', { values: ['puzzle'] });
     await bridge(page, 'settings', { language: 'en', motion: false });
@@ -135,16 +141,56 @@ test('mobile layout, preserved legacy save and offline launch from the Pages sub
     assert.equal(await page.evaluate(() => innerWidth), 412);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 412);
     await page.evaluate(() => window.ArcadePortal.command('open', JSON.stringify({id:'cosmo',entry:'cosmo-match/'})));
-    await page.waitForURL('**/cosmo-match/');
+    await page.waitForURL('**/cosmo-match/index.html');
     await page.getByRole('link', {name:'Все игры'}).waitFor();
     await page.getByRole('link', {name:'Все игры'}).click();
-    await page.waitForURL('**/hub/');
+    await page.waitForURL('**/hub/index.html');
     await page.locator('flt-glass-pane').waitFor({ state: 'attached' });
     assert((await snapshot(page)).recent.cosmo > 0);
     await page.goto(base + 'clicker-game.html');
     await page.getByRole('heading', { name: 'Заброшенное укрытие' }).waitFor();
     await page.getByRole('link', { name: /Все игры/ }).first().click();
-    await page.waitForURL('**/hub/');
+    await page.waitForURL('**/hub/index.html');
+  } finally { await context.close(); }
+});
+
+test('Android entry, all game launches and returns work with Capacitor directory routing', async () => {
+  const context = await browser.newContext({...devices['Pixel 7'], serviceWorkers: 'block'});
+  const errors = [];
+  const directoryRequests = [];
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  await context.route(url => url.origin === new URL(base).origin, route => {
+    const url = new URL(route.request().url());
+    if (route.request().isNavigationRequest() && /\/(hub|cosmo-match|siren)\/$/.test(url.pathname)) {
+      directoryRequests.push(url.pathname);
+      return route.fulfill({ path: 'www/index.html', contentType: 'text/html' });
+    }
+    return route.continue();
+  });
+  try {
+    await app(page, capacitorServer.appStartPath.slice(1), true);
+    await app(page, 'hub/index.html#/game/ttt', true);
+    await page.getByRole('button', { name: 'Играть', exact: true }).tap();
+    await page.getByRole('button', { name: 'Новая партия' }).tap();
+    await page.getByRole('button', { name: 'Клетка 5', exact: true }).tap();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('arcade-ttt-v1'))?.round?.cells[4] === 'X');
+    await app(page, 'hub/index.html#/game/survival', true);
+    await page.getByRole('button', { name: 'Играть', exact: true }).tap();
+    await page.getByRole('heading', { name: 'Заброшенное укрытие' }).waitFor();
+    await page.getByRole('link', { name: 'Все игры' }).tap();
+    await page.waitForURL('**/hub/index.html');
+    await app(page, 'hub/index.html#/game/cosmo', true);
+    await page.getByRole('button', { name: 'Играть', exact: true }).tap();
+    await page.waitForURL('**/cosmo-match/index.html');
+    for (const name of ['Карта', 'Задания', 'Награды', 'Ангар', 'Инвентарь']) {
+      assert.equal(await page.getByRole('button', { name, exact: true }).count(), 1);
+    }
+    await page.getByRole('link', { name: 'Все игры' }).tap();
+    await page.waitForURL('**/hub/index.html');
+    assert.deepEqual(directoryRequests, []);
+    assert.deepEqual(errors, []);
+    assert.equal(context.pages().length, 1);
   } finally { await context.close(); }
 });
 
@@ -337,5 +383,51 @@ test('After the Siren outputs Web Audio offline, bounds rapid cues and resumes t
     await page.waitForFunction(() => shelterAudio.context.state === 'running' && shelterAudio.peak() > .001);
     assert.equal(await page.evaluate(() => shelterAudio.loops.length), 11);
     assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('Android update dialog handles progress, cancel, retry and installer permission', async () => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  await context.addInitScript(() => {
+    let listeners = [];
+    let state = { status: 'idle', versionName: '1.3.1', versionCode: 11, received: 0, speed: 0, allowed: false };
+    const update = { versionName: '1.3.2', versionCode: 12, bytes: 10485760,
+      notes: '<img src=x onerror=alert(1)>', compatibility: 'Android 7+' };
+    const change = value => {
+      state = { ...state, ...value };
+      for (const listener of listeners) listener(state);
+      return state;
+    };
+    window.setNativeUpdate = change;
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { AppUpdates: {
+      addListener: async (_name, listener) => { listeners.push(listener); },
+      getState: async () => state,
+      check: async () => change({ status: 'available', update, lastCheckedAt: Date.now() }),
+      download: async () => change({ status: 'downloading', problem: '', received: 5242880, speed: 2097152 }),
+      cancel: async () => change({ status: 'available', problem: 'cancelled' }),
+      install: async () => state.allowed
+        ? change({ status: 'current', update: null, problem: '' })
+        : change({ status: 'ready', allowed: true, problem: '' }),
+    } } };
+  });
+  const page = await context.newPage();
+  try {
+    await app(page, 'hub/index.html#/settings/about');
+    await page.getByRole('button', { name: 'Проверить обновления' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Доступно обновление' });
+    await dialog.getByText('1.3.1 → 1.3.2 · 10 МБ').waitFor();
+    assert.equal(await dialog.locator('img').count(), 0);
+    await dialog.getByRole('button', { name: 'Обновить', exact: true }).click();
+    await dialog.getByText('50% · 5 МБ из 10 МБ · 2 МБ/с').waitFor();
+    await dialog.getByRole('button', { name: 'Отменить' }).click();
+    await dialog.getByText('Загрузка отменена.').waitFor();
+    await dialog.getByRole('button', { name: 'Обновить', exact: true }).click();
+    await page.evaluate(() => window.setNativeUpdate({ status: 'downloadError', problem: 'download' }));
+    await dialog.getByRole('button', { name: 'Повторить загрузку' }).click();
+    await page.evaluate(() => window.setNativeUpdate({ status: 'ready' }));
+    await dialog.getByRole('button', { name: 'Настройки Android' }).click();
+    await dialog.getByRole('button', { name: 'Установить', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.getByText(/Установлена последняя версия/).first().waitFor();
   } finally { await context.close(); }
 });

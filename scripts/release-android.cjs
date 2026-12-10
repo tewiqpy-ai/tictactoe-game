@@ -47,9 +47,17 @@ if (action === 'prepare') {
     || info.status !== 'stable' || !Number.isFinite(Date.parse(info.releasedAt))) {
     throw new Error('Unexpected package metadata in the built APK');
   }
-  const certificates = [...run(signer, ['verify', '--print-certs', artifact])
-    .matchAll(/^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})$/gmi)].map(match => match[1].toLowerCase());
+  const signing = run(signer, ['verify', '--print-certs', artifact]);
+  const certificates = [...signing.matchAll(/^Signer #\d+ certificate SHA-256 digest: ([0-9a-f]{64})$/gmi)]
+    .map(match => match[1].toLowerCase());
   if (certificates.length !== 1 || certificates[0] !== pin) throw new Error('Release signer does not match the stable pin');
+  const sha1 = signing.match(/^Signer #1 certificate SHA-1 digest: ([0-9a-f]{40})$/mi)?.[1]?.toLowerCase();
+  const firebase = JSON.parse(readFileSync(resolve(root, 'android/app/google-services.json'), 'utf8'));
+  const androidApp = firebase.client.find(client => client.client_info.android_client_info?.package_name === packageName);
+  if (!sha1 || !androidApp?.oauth_client?.some(client => client.client_type === 1 &&
+    client.android_info?.package_name === packageName && client.android_info.certificate_hash?.toLowerCase() === sha1)) {
+    throw new Error('Release signer is absent from the Android OAuth configuration');
+  }
   const lineage = run(signer, ['lineage', '--in', artifact, '--print-certs']).toLowerCase();
   if (!lineage.includes(exposedCertificate) || !lineage.includes(pin)) {
     throw new Error('Release APK does not contain a verified signing lineage from the installed release');

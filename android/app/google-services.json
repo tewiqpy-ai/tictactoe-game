@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "23885470883-e9pii67701giarrla3ck8el1o13upcm0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tictactoe.tiktoker",
+            "certificate_hash": "2e42f990b2ed386634ad70404c676d09dcc8277c"
+          }
+        },
+        {
           "client_id": "23885470883-qut0fg0dtg20u8j1mb6gn14247hagh71.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

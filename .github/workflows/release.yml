@@ -127,6 +127,20 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash scripts/check-signed-upgrade.sh
+      - name: Verify the signed upgrade on Android 9
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install "$RUNNER_TEMP/arcade-previous/app-release.apk"
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            adb shell am start -W -n com.tictactoe.tiktoker/.MainActivity | tee "$RUNNER_TEMP/arcade-api28-launch.txt"
+            grep -Fx 'Status: ok' "$RUNNER_TEMP/arcade-api28-launch.txt"
+            adb shell pidof com.tictactoe.tiktoker
       - name: Stage tested release assets
         run: |
           mkdir release-delivery

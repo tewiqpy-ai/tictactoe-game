@@ -116,8 +116,7 @@ jobs:
             adb shell am start -W -n com.tictactoe.tiktoker/.MainActivity
             adb install -r android/app/build/outputs/apk/release/app-release.apk
             adb shell am start -W -n com.tictactoe.tiktoker/.MainActivity
-            expected="$(node -p "require('./release-info.json').versionCode")"
-            adb shell dumpsys package com.tictactoe.tiktoker | grep -F "versionCode=$expected "
+            adb shell dumpsys package com.tictactoe.tiktoker | grep -F "versionCode=$(node -p "require('./release-info.json').versionCode") "
       - name: Publish stable release and update manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

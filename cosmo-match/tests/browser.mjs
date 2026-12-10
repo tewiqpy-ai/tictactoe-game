@@ -20,7 +20,7 @@ try {
   assert.ok(await page.locator('h1').evaluate(node=>getComputedStyle(node).fontFamily.includes('MV Weekend')))
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null)
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
-  await page.getByRole('button',{name:/Подарок дня/}).click()
+  await page.getByRole('button',{name:'Награды',exact:true}).click()
   await page.getByRole('button',{name:'Забрать подарок'}).click()
   await page.getByText('Награда добавлена в инвентарь.',{exact:true}).waitFor()
   await page.getByRole('button',{name:'Забрать подарок'}).click()

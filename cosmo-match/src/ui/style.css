@@ -19,24 +19,23 @@ button{color:inherit;cursor:pointer}
 button:disabled{opacity:.47;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #bbf2ff;outline-offset:3px}
 h1,h2,h3,p{margin:0}
-h1,h2,h3,.brand b,.button,.eyebrow,.move-count strong,.goal strong,.planet-strip b,.top-links button,.coin-total,.level-node,.mission-rail b {
+h1,h2,h3,.brand b,.button,.eyebrow,.move-count strong,.goal strong,.planet-strip b,.coin-total,.level-node,.mission-rail b {
   font-family:var(--display);
 }
 a{color:inherit}
 img{display:block;max-width:100%}
 small{font-size:.77rem}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .app{min-height:100dvh;background:radial-gradient(ellipse at 68% 5%,#141f41 0%,transparent 55%),#080e21}
 .shell{width:min(1360px,calc(100% - 5.2rem));margin-inline:auto}
-.topbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;height:79px}
+.topbar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1rem;height:79px}
 .topbar button,.footer button,.text-button{border:0;background:none}
 .brand{display:inline-flex;align-items:center;justify-self:start;gap:.66rem;padding:0;text-align:left;white-space:nowrap;letter-spacing:.085em}
 .brand>span{display:grid;place-items:center;width:39px;height:39px;border-radius:.72rem;background:#1a3057;color:#9be7ff;border:1px solid #375687}
 .brand b{font-size:1rem;font-weight:840}
 .brand b span{color:#8fdaff}
-.top-links,.top-meta{display:flex;align-items:center;gap:.55rem}
-.top-links button{display:inline-flex;gap:.43rem;align-items:center;color:#b9c9e6;min-height:44px;padding:.5rem .85rem;border-radius:.65rem}
-.top-links button:hover,.footer button:hover,.text-button:hover{color:#c3f4ff;background:#152744}
-.top-meta{justify-self:end}
+.footer button:hover,.text-button:hover{color:#c3f4ff;background:#152744}
+.top-meta{display:flex;align-items:center;gap:.55rem;justify-self:end}
 .topbar .icon-btn,.icon-btn{width:44px;height:44px;display:grid;place-items:center;flex:none;border:1px solid var(--edge);border-radius:.7rem;background:#111b34;color:#d9e8ff}
 .icon-btn:not(:disabled):hover{background:#203459;border-color:#76bce0}
 .topbar .coin-total,.balance{
@@ -72,7 +71,6 @@ small{font-size:.77rem}
 .launch{min-height:58px;padding:.65rem 1rem;gap:.65rem}
 .launch strong{font-size:1.04rem}
 .launch span{font-size:.74rem;white-space:nowrap;display:inline-flex;border-left:1px solid #16395245;padding-left:.6rem;color:#214765}
-.hero-actions .quiet{min-height:55px;background:#101b34dc}
 .hero-coordinate{position:absolute;right:2rem;bottom:1.4rem;display:flex;align-items:center;gap:.55rem;font-size:.8rem;color:#b2c7ee}
 .hero-coordinate svg{color:#91d9ff}
 .hero-coordinate b{color:#ecf5ff;border-left:1px solid #7bb7f25c;padding-left:.55rem}
@@ -250,13 +248,11 @@ small{font-size:.77rem}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:850px){
   .shell{width:calc(100% - 2rem)}
-  .top-links{gap:.15rem}.top-links button{padding-inline:.4rem}
   .hero{height:490px}
 }
 @media(max-width:650px){
   .shell{width:calc(100% - 1.3rem)}
-  .topbar{height:62px;grid-template-columns:1fr auto;gap:.3rem}
-  .top-links{display:none}
+  .topbar{height:62px;gap:.3rem}
   .brand{gap:.4rem}.brand b{font-size:.86rem}.brand>span{width:33px;height:33px}
   .top-meta{gap:.27rem}.topbar .icon-btn{width:39px;height:39px}.topbar .coin-total{padding:.3rem .45rem;min-height:38px}
   .hero{height:440px;border-radius:1.13rem;align-items:end}
@@ -273,9 +269,9 @@ small{font-size:.77rem}
   .hero::after{background:linear-gradient(90deg,#070d20ba,#0b142c48 63%,transparent),linear-gradient(0deg,#070e23 1%,#071024ba 28%,transparent 76%)}
   .dashboard{grid-template-columns:1fr;gap:.65rem;margin-top:.7rem}
   .journey-log{padding:.79rem .72rem .55rem}.journey-log h2{font-size:1.12rem}
-  .journey-log p{font-size:.72rem}.journey-log .text-button{font-size:.76rem;white-space:nowrap}
+  .journey-log p{font-size:.72rem}
   .planet-strip img{width:54px;height:54px}.planet-strip button{min-height:88px}.planet-strip b{font-size:.73rem}
-  .mission-rail{padding:.19rem .62rem}
+  .mission-rail,.journey-log .text-button,.footer .footer-inventory{display:none}
   .footer{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   .mobile-nav{position:fixed;z-index:4;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:#101a31f5;border-top:1px solid #334d73;padding:.35rem .3rem max(.33rem,env(safe-area-inset-bottom));backdrop-filter:blur(10px)}
   .mobile-nav button{display:grid;justify-items:center;place-content:center;gap:.23rem;min-width:0;min-height:43px;background:none;border:0;color:#c3dafb}

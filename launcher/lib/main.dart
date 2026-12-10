@@ -28,6 +28,7 @@ final router = GoRouter(
           ('recent', '/recent'),
           ('profile', '/profile'),
           ('settings', '/settings'),
+          ('about', '/settings/about'),
           ('achievements', '/achievements'),
           ('details', '/game/:id'),
           ('history', '/game/ttt/history'),
@@ -163,7 +164,9 @@ class Frame extends ConsumerWidget {
       ('/profile', Icons.person_outline, t('Профиль', 'Profile')),
       ('/settings', Icons.tune_rounded, t('Настройки', 'Settings')),
     ];
-    final active = path.startsWith('/game') || path.startsWith('/play')
+    final active = path.startsWith('/settings/')
+        ? destinations.length - 1
+        : path.startsWith('/game') || path.startsWith('/play')
         ? 1
         : !desktop && (path == '/achievements' || path == '/recent')
         ? 3
@@ -424,6 +427,7 @@ class Screen extends ConsumerWidget {
       ),
       'profile' => PlayerView(state, t),
       'settings' => SettingsView(state, t),
+      'about' => AppInfoView(asJson(state['app']), t),
       'achievements' => AchievementView(items, state, t),
       _ => Text(t('Игра не найдена', 'Game not found')),
     };

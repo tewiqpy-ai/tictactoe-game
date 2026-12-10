@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      android_release:
+        description: Stable Android release to show in About
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -27,6 +32,15 @@ jobs:
           cache: true
       - run: npm ci
       - run: npm ci --prefix cosmo-match
+      - name: Read stable release date
+        if: inputs.android_release != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANDROID_RELEASE: ${{ inputs.android_release }}
+        run: |
+          date="$(gh release view "$ANDROID_RELEASE" --json isDraft,isPrerelease,publishedAt +            --jq 'select(.isDraft == false and .isPrerelease == false) | .publishedAt')"
+          test -n "$date"
+          ARCADE_RELEASE_DATE="$date" node scripts/release-android.cjs prepare "$ANDROID_RELEASE"
       - run: flutter analyze && flutter test
         working-directory: launcher
       - run: npm run build:platform

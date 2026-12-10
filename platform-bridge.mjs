@@ -1,3 +1,5 @@
+import { initializeUpdates, updateCommand, updateSnapshot } from './android-updates.mjs';
+
 const key = 'arcade-launcher-v1';
 const ids = ['ttt', 'survival', 'cosmo'];
 const defaults = { language: 'ru', music: 60, effects: 80, quality: 'medium', fps: 60,
@@ -6,7 +8,13 @@ const readLocal = (name) => {
   try { return JSON.parse(localStorage.getItem(name)); } catch { return null; }
 };
 const writeLocal = (name, value) => localStorage.setItem(name, JSON.stringify(value));
-const readHub = () => ({ favorites: [], recent: {}, preferences: [], profile: {}, ...readLocal(key) });
+const record = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+const list = value => Array.isArray(value) ? value : [];
+function readHub() {
+  const saved = record(readLocal(key));
+  return { ...saved, favorites: list(saved.favorites).filter(id => ids.includes(id)),
+    preferences: list(saved.preferences), recent: record(saved.recent), profile: record(saved.profile) };
+}
 const ownerKey = key + ':owner';
 const autoKey = key + ':auto';
 const settingsKey = key + ':settings';
@@ -49,14 +57,22 @@ function updateHub(update) {
 function cosmoStore(mode, action) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('cosmo-match', 1);
+    let blocked = false;
     request.onupgradeneeded = () => request.result.createObjectStore('save');
     request.onerror = () => reject(request.error);
+    request.onblocked = () => { blocked = true; reject(new Error('storage/blocked')); };
     request.onsuccess = () => {
       const db = request.result;
-      const tx = db.transaction('save', mode);
-      const value = action(tx.objectStore('save'));
-      tx.oncomplete = () => { db.close(); resolve(value.result); };
-      tx.onabort = tx.onerror = () => { db.close(); reject(tx.error); };
+      if (blocked) { db.close(); return; }
+      try {
+        const tx = db.transaction('save', mode);
+        const value = action(tx.objectStore('save'));
+        tx.oncomplete = () => { db.close(); resolve(value.result); };
+        tx.onabort = tx.onerror = () => { db.close(); reject(tx.error); };
+      } catch (error) {
+        db.close();
+        reject(error);
+      }
     };
   });
 }
@@ -89,9 +105,9 @@ async function writeGame(id, value) {
 
 function progress(id, data) {
   if (id === 'ttt') {
-    const history = data?.history ?? [];
-    return { matches: history.length, wins: history.filter(round => round.result === 'win').length,
-      hardWins: history.filter(round => round.result === 'win' && round.difficulty === 'hard').length,
+    const history = list(data?.history);
+    return { matches: history.length, wins: history.filter(round => round?.result === 'win').length,
+      hardWins: history.filter(round => round?.result === 'win' && round.difficulty === 'hard').length,
       savedAt: data?.updated ?? null, inProgress: Boolean(data?.round?.cells && !data.round.completed) };
   }
   if (id === 'survival') {
@@ -99,19 +115,40 @@ function progress(id, data) {
     return { sectors, achievements: Object.keys(data?.current?.recovery?.awards ?? {}).length,
       savedAt: data?.current?.updated ?? data?.orbit?.updated ?? null };
   }
-  const wins = new Set((data?.entries ?? []).filter(entry => entry.kind === 'win').map(entry => entry.level));
+  const wins = new Set(list(data?.entries).filter(entry => entry?.kind === 'win').map(entry => entry.level));
   let next = 1;
   while (wins.has(next) && next < 1000) next++;
-  const active = data?.runs?.find(run => run.id === data.active && !run.awarded);
-  return { levels: wins.size, savedAt: data?.runs?.[0]?.updated ?? null, level: active?.level ?? next };
+  const runs = list(data?.runs);
+  const active = runs.find(run => run && run.id === data.active && !run.awarded);
+  return { levels: wins.size, savedAt: runs[0]?.updated ?? null, level: active?.level ?? next };
+}
+
+let cosmoMetrics = progress('cosmo', null);
+let cosmoRead;
+let cosmoFetchedAt = 0;
+function refreshCosmo() {
+  if (cosmoRead || Date.now() - cosmoFetchedAt < 1000) return;
+  cosmoRead = readGame('cosmo').then(data => {
+    const metrics = progress('cosmo', data);
+    if (JSON.stringify(metrics) !== JSON.stringify(cosmoMetrics)) {
+      cosmoMetrics = metrics;
+      notify();
+    }
+  }).catch(() => {}).finally(() => {
+    cosmoRead = undefined;
+    cosmoFetchedAt = Date.now();
+  });
 }
 
 async function snapshot() {
   const hub = readHub();
-  const games = await Promise.all(ids.map(async id => [id, progress(id, await readGame(id).catch(() => null))]));
+  const games = await Promise.all(['ttt', 'survival'].map(async id => [id, progress(id, await readGame(id).catch(() => null))]));
+  refreshCosmo();
+  const ttt = record(readLocal('arcade-ttt-v1'));
   return JSON.stringify({ ...hub, settings: { ...defaults, ...hub.settings, ...readLocal(settingsKey),
-    autoSync: Boolean(account && readLocal(autoKey) === account.uid) }, games: Object.fromEntries(games),
-    ttt: readLocal('arcade-ttt-v1'), online: navigator.onLine, cloudStatus,
+    autoSync: Boolean(account && readLocal(autoKey) === account.uid) }, games: { ...Object.fromEntries(games), cosmo: cosmoMetrics },
+    ttt: { ...ttt, history: list(ttt.history), round: record(ttt.round) }, online: navigator.onLine, cloudStatus,
+    app: updateSnapshot(),
     hasBackup: Boolean(account && Object.keys(localStorage).some(name => name.startsWith(key + ':backup:' + account.uid + ':'))),
     account: account ? { name: account.displayName, email: account.email, photo: account.photoURL } : null });
 }
@@ -263,6 +300,7 @@ async function command(action, raw) {
     const hub = readHub();
     switch (action) {
       case 'session': await observe(); break;
+      case 'updateCheck': case 'updateOpen': await updateCommand(action); break;
       case 'login': await login(); break;
       case 'logout': await logout(); break;
       case 'sync': case 'restore': await sync(action); break;
@@ -291,8 +329,8 @@ async function command(action, raw) {
           throw new Error('launcher/invalid-entry');
         }
         updateHub({recent: {...hub.recent, [args.id]: Date.now()}});
-        if (args.id === 'cosmo') sessionStorage.setItem('arcade-launcher-return', new URL('hub/', appRoot).href);
-        location.assign(new URL(path, appRoot));
+        if (args.id === 'cosmo') sessionStorage.setItem('arcade-launcher-return', new URL('hub/index.html', appRoot).href);
+        location.assign(new URL(path.endsWith('/') ? path + 'index.html' : path, appRoot));
         break;
       }
       case 'clearSettings': writeLocal(settingsKey, defaults); localStorage.removeItem(autoKey); notify(); break;
@@ -307,6 +345,7 @@ async function command(action, raw) {
 }
 
 globalThis.ArcadePortal = { snapshot, command };
+initializeUpdates(notify);
 for (const name of ['pageshow', 'online', 'offline', 'storage']) {
   globalThis.addEventListener(name, () => { notify(); if (name !== 'offline') autoSync(); });
 }

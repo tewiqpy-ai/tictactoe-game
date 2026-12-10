@@ -493,6 +493,11 @@ class SettingsView extends ConsumerWidget {
           leading: const Icon(Icons.cloud_outlined),
           onTap: () => context.go('/profile'),
         ),
+        ListTile(
+          title: Text(t('О приложении', 'About the app')),
+          leading: const Icon(Icons.info_outline),
+          onTap: () => context.go('/settings/about'),
+        ),
         GenreSettings(state, t),
         Align(
           alignment: Alignment.centerLeft,
@@ -513,6 +518,126 @@ class SettingsView extends ConsumerWidget {
             child: Text(t('Вернуть настройки по умолчанию', 'Reset settings')),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class AppInfoView extends ConsumerWidget {
+  const AppInfoView(this.app, this.t, {super.key});
+  final Json app;
+  final Copy t;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(portal.notifier);
+    final status = app['status'];
+    final last = app['lastCheckedAt'];
+    final localizations = MaterialLocalizations.of(context);
+    final checked = last is int && last > 0
+        ? DateTime.fromMillisecondsSinceEpoch(last)
+        : null;
+    final date = DateTime.tryParse(app['releasedAt']?.toString() ?? '');
+    final message = switch (status) {
+      'current' => t(
+        'Установлена последняя версия',
+        'You have the latest version',
+      ),
+      'checking' => t('Проверяем обновления…', 'Checking for updates…'),
+      'available' => t('Доступно обновление', 'An update is available'),
+      'downloading' => t('Обновление загружается', 'Downloading update'),
+      'ready' => t('APK готов к установке', 'APK ready to install'),
+      'incompatible' => t(
+        'Новая версия требует более нового Android',
+        'The update needs a newer Android version',
+      ),
+      'play' => t(
+        'Обновления управляются Google Play',
+        'Updates are managed by Google Play',
+      ),
+      'web' => t(
+        'Веб-версия обновляется автоматически',
+        'The web version updates automatically',
+      ),
+      'error' || 'downloadError' => app['message']?.toString() ?? '',
+      _ => t('Проверка обновлений доступна', 'You can check for updates'),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextButton.icon(
+          onPressed: () => context.go('/settings'),
+          icon: const Icon(Icons.arrow_back),
+          label: Text(t('Настройки', 'Settings')),
+        ),
+        Heading(t('О приложении', 'About the app')),
+        const SizedBox(height: 16),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                title: Text(t('Игры для тиктокерских', 'Arcade')),
+                subtitle: Text(
+                  t(
+                    'Крестики-нолики, После сирены и Cosmo Match.',
+                    'Tic-Tac-Toe, After the Siren and Cosmo Match.',
+                  ),
+                ),
+              ),
+              ListTile(
+                title: Text(t('Версия и номер сборки', 'Version and build')),
+                subtitle: Text(
+                  '${app['versionName'] ?? '—'} · ${app['versionCode'] ?? '—'}',
+                ),
+              ),
+              ListTile(
+                title: Text(t('Дата выпуска', 'Release date')),
+                subtitle: Text(
+                  date == null
+                      ? t(
+                          'Дата стабильного выпуска ещё не указана',
+                          'Stable release date pending',
+                        )
+                      : localizations.formatFullDate(date),
+                ),
+              ),
+              ListTile(
+                title: Text(message),
+                subtitle: Text(
+                  checked == null
+                      ? t('Проверок пока не было', 'No checks yet')
+                      : '${t('Последняя проверка', 'Last checked')} · ${localizations.formatFullDate(checked)} ${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(checked))}',
+                ),
+              ),
+              if (status != 'web' && status != 'play')
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: status == 'checking'
+                          ? null
+                          : () => controller.command('updateCheck'),
+                      child: Text(
+                        t('Проверить обновления', 'Check for updates'),
+                      ),
+                    ),
+                    if (app['update'] is Map)
+                      TextButton(
+                        onPressed: () => controller.command('updateOpen'),
+                        child: Text(t('Открыть обновление', 'View update')),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Heading(t('История изменений', 'Changelog')),
+        for (final entry in (app['history'] as List? ?? const []).map(asJson))
+          ListTile(
+            title: Text(entry['version']?.toString() ?? ''),
+            subtitle: Text(entry['notes']?.toString() ?? ''),
+          ),
       ],
     );
   }

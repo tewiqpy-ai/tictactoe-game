@@ -3,11 +3,12 @@
   "appName": "Игры для тиктокерских",
   "webDir": "www",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "appStartPath": "/hub/index.html"
   },
   "android": {
     "backgroundColor": "#080b14",
-    "allowMixedContent": true,
+    "allowMixedContent": false,
     "captureInput": true,
     "webContentsDebuggingEnabled": false
   },

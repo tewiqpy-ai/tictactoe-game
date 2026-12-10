@@ -48,8 +48,10 @@ export function App() {
   const {settings}=profile
   const [launcher]=useState(()=>{
     try {
-      const expected=new URL('../hub/',document.baseURI).href
-      return sessionStorage.getItem('arcade-launcher-return')===expected ? expected : undefined
+      const directory=new URL('../hub/',document.baseURI)
+      const expected=new URL('index.html',directory).href
+      const saved=sessionStorage.getItem('arcade-launcher-return')
+      return saved===expected || saved===directory.href ? expected : undefined
     } catch { return undefined }
   })
   const [panel,setPanel]=useState<Panel>()
@@ -160,11 +162,8 @@ export function App() {
         <button className="brand" onClick={()=>{setPanel(undefined);window.scrollTo(0,0)}} aria-label="Cosmo Match">
           <span><Planet size={27} weight="duotone"/></span> <b>COSMO<span> MATCH</span></b>
         </button>
-        <nav className="top-links" aria-label={t('Меню','Menu')}>
-          {links.slice(0,3).map(item=><button key={item.id} onClick={()=>show(item.id)}><item.icon size={17}/>{t(item.ru,item.en)}</button>)}
-        </nav>
         <div className="top-meta">
-          <button className="coin-total" onClick={()=>show('inventory')} aria-label={t('Монеты','Coins')+' · '+profile.coins}><Coins size={19} weight="fill" />{profile.coins.toLocaleString(settings.lang)}</button>
+          <span className="coin-total"><Coins size={19} weight="fill" aria-hidden="true"/><span className="sr-only">{t('Монеты','Coins')}: </span>{profile.coins.toLocaleString(settings.lang)}</span>
           <button className="icon-btn" onClick={()=>show('settings')} aria-label={titles.settings}><Gear size={20}/></button>
           <button className="icon-btn" onClick={()=>show('account')} aria-label={titles.account}><UserCircle size={23}/></button>
         </div>
@@ -181,7 +180,6 @@ export function App() {
               <button className="button primary launch" disabled={!ready} onClick={()=>canResume?resume():play(stage)}>
                 <RocketLaunch size={23} weight="duotone"/><strong>{canResume?t('Продолжить','Resume'):t('Играть','Play')}</strong><span>{t('Ур.','Lv.')} {canResume?run.level:stage}</span><ArrowRight size={20}/>
               </button>
-              <button className="button quiet" onClick={()=>show('map')}><MapTrifold size={18}/>{t('Карта','Star map')}</button>
             </div>
             {loadError && <p role="status">{t('Кампания не загрузилась.','The campaign could not be loaded.')} <button className="text-button" onClick={()=>void initialize()}>{t('Повторить','Retry')}</button></p>}
             {!loadError && !ready && <p role="status">{t('Готовим маршрут…','Preparing the route…')}</p>}
@@ -212,7 +210,7 @@ export function App() {
         </div>
         <footer className="footer">
           <span><Star weight="fill" size={16}/> {stars.toLocaleString(settings.lang)} / 3000</span>
-          <button onClick={()=>show('inventory')}><Backpack size={17}/>{titles.inventory}</button>
+          <button className="footer-inventory" onClick={()=>show('inventory')}><Backpack size={17}/>{titles.inventory}</button>
           {install&&<button onClick={()=>void install.prompt().then(()=>install.userChoice).then(()=>setInstall(undefined))}><DownloadSimple size={17}/>{t('Установить','Install')}</button>}
           {!online&&<span><GlobeHemisphereWest size={17}/>{t('Офлайн','Offline')}</span>}
         </footer>

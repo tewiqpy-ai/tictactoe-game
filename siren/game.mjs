@@ -2,7 +2,8 @@ import { facilities, chapters } from '../survival-content.js';
 import { resources, rooms, chains, stages, stageThresholds, stageMilestones, districts, specialists, research, trades, supplies, branches } from './content.mjs';
 import { saveKey, migrate, format, stage, rates, add, pay, settle, levelOf, maintenance, buildingOffer, build,
   discover, gather, launchExpedition, expeditionReward, trade, useItem, upgrades, upgradeCost, upgrade,
-  quests, achievements, updateAchievements, assign, claimQuest, log, development, train, trainingCost } from './engine.mjs';
+  quests, achievements, updateAchievements, assign, claimQuest, log, development, train, trainingCost, volumeDefaults } from './engine.mjs';
+import { ShelterAudio } from './audio.mjs';
 
 if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
   void navigator.serviceWorker.register('../platform-sw.js').catch(()=>{});
@@ -11,7 +12,7 @@ if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
 const legacyContent={facilities,sectors:chapters.flatMap(chapter=>chapter.sectors)};
 const $=selector=>document.querySelector(selector);
 const nav=[
-  ['base','Убежище','▰'],['production','Производство','ϟ'],['build','Строительство','⌂'],
+  ['base','Убежище','▰'],['production','Производство','ϟ'],
   ['upgrade','Улучшения','↑'],['science','Исследования','⬡'],['expeditions','Экспедиции','⌖'],
   ['people','Выжившие','♙'],['inventory','Инвентарь','▦'],['trade','Торговля','⇄'],
   ['quests','Задания','✓'],['awards','Достижения','◈'],['log','Журнал событий','≋'],
@@ -20,9 +21,12 @@ const nav=[
 let section='base', roomId='toolbench', routeId='homes', quantity=1, scienceTab=0;
 let camera={x:0,y:0,scale:1}, inventoryQuery='', inventoryCategory='all', inventorySort='name', itemId='scrap';
 let treeZoom=1;
-let awardFilter='Все', writeError=false, lastRenderStage=0, toastTimer, holdTimer, holding=false, audio, ambience;
+let awardFilter='Все', writeError=false, lastRenderStage=0, toastTimer, holdTimer, holding=false;
+const audio = new ShelterAudio();
+const previewVolume = {};
+const weatherAt = clock => ['Пыль с улиц','Туман','Редкий дождь','Чистый воздух'][Math.floor(clock/14400000)%4];
 const views={base,production,upgrade:upgradesView,science,expeditions,people,inventory,
-  trade:tradeView,quests:questsView,awards,log:journal,stats,settings,build:production};
+  trade:tradeView,quests:questsView,awards,log:journal,stats,settings};
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const noMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const read=key=>{try{return JSON.parse(localStorage.getItem(key));}catch{return null;}};
@@ -57,7 +61,7 @@ function transaction(change, redraw = true) {
   const run=()=>{
     if (!writeError) state=load();
     const before=stage(state);
-    settle(state,Date.now());
+    const report=settle(state,Date.now());
     const result=change();
     const current=stage(state);
     if (current>before) log(state,`Новый этап · ${stages[current]}`,'Развитие');
@@ -67,6 +71,8 @@ function transaction(change, redraw = true) {
     else updateHud();
     if (current>before) announce(stages[current]);
     else if (unlocked.length) announce(unlocked[0].title);
+    if (unlocked.length || current>before) audio.play('achievement');
+    else if (report.research) audio.play('research');
     return result;
   };
   return navigator.locks?.request(saveKey,run) ?? Promise.resolve(run());
@@ -93,6 +99,7 @@ function hud() {
 }
 function updateHud() {
   hud();
+  syncAudio();
   const mission=data().mission;
   const timer=$('#mission-time');
   if (timer && mission) timer.textContent=seconds(mission.ends-Math.max(Date.now(),data().clock));
@@ -110,39 +117,12 @@ function announce(message) {
   clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>toast.classList.remove('visible'),2600);
 }
-function playTone(kind) {
-  const volume=Number(data().settings.effects)/100;
-  if (!volume || !globalThis.AudioContext) return;
-  audio ??= new AudioContext();
-  if (audio.state==='suspended') void audio.resume().catch(()=>{});
-  const tone=audio.createOscillator(), gain=audio.createGain(), now=audio.currentTime;
-  tone.type=kind==='gather'?'triangle':'sine';
-  tone.frequency.setValueAtTime(kind==='gather'?150:440,now);
-  tone.frequency.exponentialRampToValueAtTime(kind==='gather'?72:660,now+.11);
-  gain.gain.setValueAtTime(.055*volume,now);
-  gain.gain.exponentialRampToValueAtTime(.0001,now+.13);
-  tone.connect(gain);gain.connect(audio.destination);tone.start();tone.stop(now+.14);
-}
-function ambient() {
-  const volume=Number(data().settings.music)/100;
-  if (!audio && !volume) return;
-  if (!globalThis.AudioContext) return;
-  audio ??= new AudioContext();
-  if (audio.state==='suspended') void audio.resume().catch(()=>{});
-  if (!ambience) {
-    const gain=audio.createGain();
-    const voices=[55,82.4,110].map(frequency=>{
-      const tone=audio.createOscillator();
-      tone.frequency.value=frequency;
-      tone.connect(gain);tone.start();
-      return tone;
-    });
-    gain.connect(audio.destination);
-    ambience={gain,voices};
-  }
-  const current=stage(state);
-  ambience.voices[2].frequency.setTargetAtTime(current>=4?138.59:110,audio.currentTime,.25);
-  ambience.gain.gain.setTargetAtTime(document.hidden?0:.008*volume,audio.currentTime,.25);
+function syncAudio() {
+  audio.setScene({
+    section, stage:stage(state), weather:weatherAt(data().clock), settings:{...data().settings,...previewVolume},
+    powered:levelOf(state,'generator')>0,
+    conveyor:levelOf(state,'workshop')>0 || levelOf(state,'hub')>0,
+  });
 }
 
 function menu() {
@@ -169,10 +149,14 @@ function render() {
   }
 }
 function navigate(id, push=true) {
-  section=Object.hasOwn(views,id)?id:'base';
+  const previous=section;
+  section=id==='build'?'production':Object.hasOwn(views,id)?id:'base';
+  if (id==='build') history.replaceState(null,'','#production');
   if (push && location.hash!=='#'+section) history.pushState(null,'','#'+section);
   if ($('#more').open) $('#more').close();
   menu();render();window.scrollTo(0,0);
+  if (id==='build') audio.construction();
+  if (push && section!==previous) audio.play(section==='inventory'?'inventory':'tab');
 }
 
 function base() {
@@ -184,9 +168,9 @@ function base() {
   const phase=next?`<section class="module chain"><h2>Следующий этап · ${stages[current+1]}</h2><p>Развитие ${Math.min(progress.score,stageThresholds[current+1])} / ${stageThresholds[current+1]}
     ${next[0]?` · Технологии ${Math.min(progress.technologies,next[0])} / ${next[0]}`:''}
     ${next[1]?` · Районы ${Math.min(progress.regions,next[1])} / ${next[1]}`:''}</p></section>`:'';
-  const weather=['Пыль с улиц','Туман','Редкий дождь','Чистый воздух'][Math.floor(data().clock/14400000)%4];
+  const weather=weatherAt(data().clock);
   return heading('Командный терминал',stages[current],`Этап ${current+1} из ${stages.length} · Специалистов ${Object.keys(data().recruited).length}`)+
-    `<div class="base-layout">
+    `<div class="base-layout"><div class="scene-area">
       <section class="scene" id="scene" tabindex="0" aria-label="Изометрическая карта убежища. Стрелки перемещают камеру, плюс и минус меняют масштаб.">
         <div class="camera" id="camera">
           ${current>=4?`<div class="city" style="--renewal:${Math.min(1,(current-3)/4)}"></div>`:''}
@@ -199,8 +183,8 @@ function base() {
           ${people.length?portrait(Number(people[0]),'worker'):''}
         </div>
         <div class="weather-note">${weather}</div>
-        <div class="zoom" aria-label="Камера">${action('zoom','out','−',{ghost:true})}${action('zoom','reset','↺',{ghost:true})}${action('zoom','in','+',{ghost:true})}</div>
       </section>
+      <div class="zoom" role="group" aria-label="Камера">${action('zoom','out','−',{ghost:true})}${action('zoom','reset','↺',{ghost:true})}${action('zoom','in','+',{ghost:true})}</div></div>
       <div class="controls">
         <section class="machine"><span class="eyebrow">Приёмный шлюз</span><button id="gather" data-act="gather" aria-label="Собрать металлолом"><span class="machine-dial"><i></i></span><strong>Собрать металлолом</strong><small>Нажми или удерживай</small></button></section>
         <section class="module"><div class="room-top"><div><span class="eyebrow">Выбранный отсек</span><h2>${room.name}</h2></div>${machineSprite(room.id)}</div>
@@ -219,12 +203,9 @@ function buildButton(room,batch) {
 }
 function production() {
   const output=rates(state).buildings;
-  const walls=section==='build';
-  const roomsToShow=walls?rooms:rooms.filter(room=>levelOf(state,room.id) || !room.requires || levelOf(state,room.requires[0]));
-  return heading(walls?'Генплан':'Сменный отчёт',walls?'Строительство':'Производство',
-    walls?'Возводи новые отсеки и модернизируй работающие станции.':'Снабжение и отдача работающих отсеков.')+
+  return heading('Сменный отчёт','Производство','Строй отсеки, улучшай станции и следи за выпуском ресурсов.')+
     `<div class="segments" aria-label="Количество уровней">${[1,10,100,Infinity].map(n=>`<button data-act="quantity" data-id="${n}" aria-pressed="${n===quantity}">${n===Infinity?'MAX':'×'+n}</button>`).join('')}</div>
-    <div class="rows">${roomsToShow.map(room=>`<article class="module row">
+    <div class="rows">${rooms.map(room=>`<article class="module row">
       ${machineSprite(room.id)}<div><h2>${room.name}</h2><p>Уровень ${levelOf(state,room.id)} · ${name(room.output)} ${format(output[room.id]?.produced ?? 0,2)} / с</p>
       <small>${Object.keys(room.input).length?`Расход / с · ${costs(output[room.id]?.consumption ?? room.input)}`:'Самостоятельная станция'} · Базовая прибавка ${format(room.rate,2)} / с</small></div>${buildButton(room,quantity)}</article>`).join('')}</div>
     <section class="module chain"><h2>Производственные связи</h2>${chains.map(([a,b,id,label])=>`<p><b>${label}</b> · +25% к выпуску ресурса «${name(id)}» ${levelOf(state,a)&&levelOf(state,b)?'· Активна':'· Нужны оба отсека'}</p>`).join('')}</section>`;
@@ -333,11 +314,14 @@ function settings() {
   const s=data().settings;
   return heading('Системный терминал','Настройки')+`<section class="module settings">
     <label>Качество графики<select data-setting="quality">${[['low','Экономичное'],['medium','Среднее'],['high','Высокое'],['ultra','Ультра']].map(([value,label])=>`<option value="${value}" ${s.quality===value?'selected':''}>${label}</option>`).join('')}</select></label>
-    <label>Окружение<input type="range" min="0" max="100" value="${s.music}" data-setting="music"></label>
-    <label>Звуки интерфейса<input type="range" min="0" max="100" value="${s.effects}" data-setting="effects"></label>
     <label>Декоративные анимации<input type="checkbox" ${s.motion?'checked':''} data-setting="motion"></label>
     <label>Вибрация<input type="checkbox" ${s.vibration?'checked':''} data-setting="vibration"></label>
-    <p>Прогресс записывается автоматически. Облачные копии доступны через профиль игровой платформы.</p></section>`;
+    <p>Прогресс записывается автоматически. Облачные копии доступны через профиль игровой платформы.</p></section>
+    <section class="module settings audio-settings"><h2>Звук</h2>
+    ${[['master','Общая громкость'],['music','Музыка'],['effects','Звуковые эффекты'],
+      ['ambience','Окружающий мир'],['interface','Звуки интерфейса']].map(([key,label])=>
+      `<label class="volume"><span>${label}</span><input type="range" min="0" max="100" value="${s[key]}" data-setting="${key}" aria-label="${label}"><output aria-hidden="true">${s[key]}%</output></label>`).join('')}
+    <label>Мягкий звук<input type="checkbox" ${s.softAudio?'checked':''} data-setting="softAudio"></label></section>`;
 }
 
 function updateCamera() {
@@ -368,7 +352,7 @@ function collect() {
       spark.className='yield';spark.textContent='+'+format(amount);control.append(spark);
       setTimeout(()=>spark.remove(),520);
     }
-    playTone('gather');
+    audio.play('gather');
     if (data().settings.vibration) navigator.vibrate?.(16);
   });
 }
@@ -387,7 +371,7 @@ document.addEventListener('click',event=>{
   const {act,id}=button.dataset;
   if (act==='gather') { if (!holding) collect();holding=false;return; }
   if (act==='nav') {navigate(id);return;}
-  if (act==='more') {$('#more').showModal();return;}
+  if (act==='more') {$('#more').showModal();audio.play('tab');return;}
   if (act==='dismiss') {$('#offline-report').hidden=true;return;}
   if (act==='item') {itemId=id;paintInventory();return;}
   if (act==='room') {
@@ -415,8 +399,17 @@ document.addEventListener('click',event=>{
     return;
   }
   if (commands[act]) {
-    void transaction(()=>commands[act](id)).then(result=>{
-      if (result) {playTone('confirm');if(section==='inventory')paintInventory();}
+    let cue='confirm';
+    void transaction(()=>{
+      if (act==='build') cue=levelOf(state,id)>0?'upgrade':'build';
+      if (act==='upgrade' || act==='research') cue=act;
+      return commands[act](id);
+    }).then(result=>{
+      if (result) {
+        audio.play(cue);
+        if (act==='build' && cue==='build') audio.construction();
+        if(section==='inventory')paintInventory();
+      }
       else announce('Действие пока недоступно');
     });
   }
@@ -465,7 +458,15 @@ document.addEventListener('keydown',event=>{
   if (['+','=','-'].includes(event.key)) {event.preventDefault();zoomCamera(event.key==='-'?-.25:.25);}
 });
 document.addEventListener('input',event=>{
-  if (event.target.id==='search-items') {inventoryQuery=event.target.value;paintInventory();}
+  const el=event.target;
+  if (el.id==='search-items') {inventoryQuery=el.value;paintInventory();}
+  const key=el.dataset.setting;
+  if (Object.hasOwn(volumeDefaults,key)) {
+    const value=Number(el.value);
+    el.closest('label').querySelector('output').value=`${value}%`;
+    previewVolume[key]=value;
+    syncAudio();
+  }
 });
 document.addEventListener('change',event=>{
   const el=event.target;
@@ -473,8 +474,13 @@ document.addEventListener('change',event=>{
   if (el.id==='item-sort') {inventorySort=el.value;paintInventory();return;}
   if (el.dataset.person) void transaction(()=>assign(state,Number(el.dataset.person),el.value));
   if (el.dataset.setting) {
+    const key=el.dataset.setting;
     const value=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;
-    void transaction(()=>{data().settings[el.dataset.setting]=value;}).then(ambient);
+    const audioSetting=Object.hasOwn(volumeDefaults,key) || key==='softAudio';
+    void transaction(()=>{
+      if (previewVolume[key]===value) delete previewVolume[key];
+      data().settings[key]=value;
+    },!audioSetting);
   }
 });
 window.addEventListener('popstate',()=>navigate(location.hash.slice(1),false));
@@ -483,13 +489,15 @@ window.addEventListener('storage',event=>{
 });
 document.addEventListener('visibilitychange',()=>{
   document.body.dataset.paused=String(document.hidden);
-  if (document.hidden) { if (ambience) ambient();clearTimeout(holdTimer); }
-  else {
-    void transaction(()=>{},section==='expeditions'||section==='science');
-    if (ambience) ambient();
-  }
+  audio.setHidden(document.hidden);
+  if (document.hidden) clearTimeout(holdTimer);
+  else void transaction(()=>{},section==='expeditions'||section==='science');
 });
-document.addEventListener('pointerdown',ambient,{once:true});
+window.addEventListener('pagehide',()=>audio.setHidden(true));
+window.addEventListener('pageshow',()=>audio.setHidden(document.hidden));
+for (const event of ['pointerup','keydown','click']) {
+  document.addEventListener(event,event=>{if (event.isTrusted) audio.unlock();},{capture:true});
+}
 noMotion.addEventListener('change',render);
 
 let report;

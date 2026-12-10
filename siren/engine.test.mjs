@@ -26,6 +26,18 @@ test('preserves old resources, installed equipment, opened areas and an unclaime
   assert(Object.hasOwn(orbit.completed,'yard'));
 });
 
+test('upgrades old audio settings and preserves saved mixer values including mute',()=>{
+  const saved=make();
+  saved.recovery.settings={music:0,effects:66,vibration:true};
+  const migrated=migrate(saved,null,null,legacy,start);
+  assert.deepEqual(migrated.recovery.settings,{
+    quality:'medium',motion:true,vibration:true,music:0,effects:66,ambience:0,interface:66,
+    softAudio:false,master:50,
+  });
+  Object.assign(migrated.recovery.settings,{master:0,music:70,softAudio:true});
+  assert.deepEqual(migrate(migrated,null,null,legacy,start).recovery.settings,migrated.recovery.settings);
+});
+
 test('offline production is applied once, the clock cannot move backwards, and stock is preserved',()=>{
   const game=make();
   add(game,{scrap:10});

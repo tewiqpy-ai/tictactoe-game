@@ -211,9 +211,18 @@ test('After the Siren migrates a shelter and persists mobile play through a relo
     await page.getByRole('heading', { name: 'Восстановленное убежище' }).waitFor();
     assert.equal((await stored()).recovery.rooms.toolbench, 2);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const map = await page.locator('#scene').boundingBox();
+    const cameraControls = await page.getByRole('group', { name: 'Камера' }).boundingBox();
+    assert(cameraControls.y >= map.y + map.height, 'mobile zoom controls stay below the room markers');
     await page.getByRole('button', { name: 'Собрать металлолом' }).tap();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('after-siren-v1'))?.recovery?.stats?.clicks === 1);
-    await mobile.getByRole('button', { name: 'Производство' }).tap();
+    await page.goto(base + 'siren/index.html#build');
+    await page.waitForURL('**/siren/index.html#production');
+    await page.getByRole('heading', { name: 'Производство' }).waitFor();
+    assert.equal(await mobile.getByRole('button', { name: 'Производство' }).count(), 1);
+    await mobile.getByRole('button', { name: 'Ещё' }).tap();
+    assert.equal(await page.getByRole('dialog').getByRole('button', { name: 'Строительство' }).count(), 0);
+    await page.getByRole('dialog').getByRole('button', { name: 'Закрыть' }).tap();
     const generator = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Генераторная' }) });
     await generator.getByRole('button', { name: 'Улучшить ×1' }).tap();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('after-siren-v1'))?.recovery?.rooms?.generator === 1);
@@ -230,6 +239,103 @@ test('After the Siren migrates a shelter and persists mobile play through a relo
     await page.getByRole('button', { name: 'Использовать' }).tap();
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('after-siren-v1'))?.recovery?.items?.cache === 0);
     assert.equal((await stored()).completed.courtyard > 0, true);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('After the Siren outputs Web Audio offline, bounds rapid cues and resumes the same score', async () => {
+  const context = await browser.newContext(devices['Pixel 7']);
+  await context.addInitScript(() => {
+    const makeLimiter = AudioContext.prototype.createWaveShaper;
+    const makeSource = AudioContext.prototype.createBufferSource;
+    const probe = window.shelterAudio = { loops: [], effects: [], active: 0, peakVoices: 0 };
+    AudioContext.prototype.createWaveShaper = function () {
+      const limiter = makeLimiter.call(this);
+      probe.context = this;
+      const meter = this.createAnalyser();
+      limiter.connect(meter);
+      const samples = new Float32Array(meter.fftSize);
+      probe.peak = () => {
+        meter.getFloatTimeDomainData(samples);
+        return samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+      };
+      return limiter;
+    };
+    AudioContext.prototype.createBufferSource = function () {
+      const source = makeSource.call(this);
+      const start = source.start.bind(source);
+      source.start = (...args) => {
+        if (source.loop) probe.loops.push({ duration: source.loopEnd, start: args[0] });
+        else {
+          probe.effects.push({ time: args[0], offset: args[1] });
+          probe.peakVoices = Math.max(probe.peakVoices, ++probe.active);
+          source.addEventListener('ended', () => probe.active--);
+        }
+        return start(...args);
+      };
+      return source;
+    };
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto(base + 'siren/index.html');
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    await page.reload();
+    const gather = page.getByRole('button', { name: 'Собрать металлолом' });
+    await gather.waitFor();
+    assert.equal(await page.evaluate(() => !!window.shelterAudio.context), false);
+    await gather.tap();
+    await page.waitForFunction(() => shelterAudio.loops.length === 11 && shelterAudio.peak() > .001);
+
+    await page.evaluate(() => {
+      for (let i = 0; i < 50; i++) document.querySelector('#gather').click();
+    });
+    await page.waitForFunction(() => shelterAudio.effects.some(cue => cue.offset === 0));
+    const production = page.getByRole('button', { name: 'Производство', exact: true });
+    const science = page.getByRole('button', { name: 'Исследования', exact: true });
+    for (let i = 0; i < 3; i++) {
+      await production.tap();
+      await science.tap();
+    }
+    const playback = await page.evaluate(() => ({
+      loops: shelterAudio.loops, effects: shelterAudio.effects, peakVoices: shelterAudio.peakVoices,
+    }));
+    assert.equal(playback.loops.length, 11);
+    const score = playback.loops.filter(loop => loop.duration === 224);
+    assert.equal(score.length, 4, JSON.stringify(playback.loops));
+    assert.equal(new Set(score.map(loop => loop.start)).size, 1);
+    assert(playback.peakVoices <= 4);
+    const clicks = playback.effects.filter(cue => cue.offset === 0);
+    assert(clicks.every((cue, i) => i === 0 || cue.time - clicks[i - 1].time >= .169));
+
+    await page.getByRole('button', { name: 'Ещё' }).tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'Настройки' }).tap();
+    const sliders = page.getByRole('slider');
+    assert.deepEqual(await sliders.evaluateAll(inputs => inputs.map(input => Number(input.value))), [50, 35, 25, 20, 15]);
+    await page.getByRole('slider', { name: 'Общая громкость' }).press('Home');
+    await page.getByRole('checkbox', { name: 'Мягкий звук' }).check();
+    await page.waitForFunction(() => shelterAudio.peak() < .00001);
+    await page.waitForFunction(() => {
+      const settings = JSON.parse(localStorage.getItem('after-siren-v1')).recovery.settings;
+      return settings.master === 0 && settings.softAudio;
+    });
+    await page.reload();
+    await page.getByRole('slider', { name: 'Общая громкость' }).press('End');
+    await page.waitForFunction(() => shelterAudio.loops.length === 11 && shelterAudio.peak() > .001);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForFunction(() => shelterAudio.context.state === 'suspended');
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForFunction(() => shelterAudio.context.state === 'running' && shelterAudio.peak() > .001);
+    assert.equal(await page.evaluate(() => shelterAudio.loops.length), 11);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });

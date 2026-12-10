@@ -24,7 +24,7 @@ jobs:
 
   build:
     if: ${{ !contains(github.ref_name, '-') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       ANDROID_STABLE_CERT_SHA256: ${{ vars.ANDROID_STABLE_CERT_SHA256 }}
     steps:

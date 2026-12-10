@@ -8,6 +8,8 @@ on:
       - 'android-updates.*'
       - 'capacitor.config.json'
       - 'platform-bridge.mjs'
+      - 'package.json'
+      - 'package-lock.json'
       - 'scripts/**'
       - 'prepare-web.cjs'
       - '.github/workflows/android-validation.yml'

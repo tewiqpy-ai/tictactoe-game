@@ -23,11 +23,8 @@ jobs:
     uses: ./.github/workflows/android-validation.yml
 
   build:
-    needs: native-tests
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: write
     env:
       ANDROID_STABLE_CERT_SHA256: ${{ vars.ANDROID_STABLE_CERT_SHA256 }}
     steps:
@@ -60,7 +57,9 @@ jobs:
       - run: |
           npm ci
           npm ci --prefix cosmo-match
-          sdkmanager 'build-tools;36.0.0'
+          if [[ ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+          fi
       - run: flutter analyze && flutter test
         working-directory: launcher
       - run: |
@@ -128,21 +127,40 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash scripts/check-signed-upgrade.sh
+      - name: Stage tested release assets
+        run: |
+          mkdir release-delivery
+          cp android/app/build/outputs/apk/release/app-release.apk release-delivery/
+          cp android/app/build/outputs/bundle/release/app-release.aab release-delivery/
+          cp app-release.apk.sha256 update.json release-notes.md release-delivery/
       - uses: actions/upload-artifact@v4
         with:
           name: arcade-signed-candidate
-          path: |
-            android/app/build/outputs/apk/release/app-release.apk
-            android/app/build/outputs/bundle/release/app-release.aab
-            app-release.apk.sha256
+          path: release-delivery
+          if-no-files-found: error
+
+  publish:
+    needs: [native-tests, build]
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.ref == 'refs/heads/main' && inputs.publish)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: arcade-signed-candidate
+          path: release-delivery
       - name: Publish stable release and update manifest
-        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.ref == 'refs/heads/main' && inputs.publish)
+        working-directory: release-delivery
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          tag="$ARCADE_RELEASE_TAG"
+          sha256sum --check app-release.apk.sha256
+          tag="$(node -p "'v' + require('./update.json').versionName")"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$tag"
             if tag_sha="$(gh api "$ref" --jq .object.sha 2>/dev/null)"; then
@@ -156,9 +174,7 @@ jobs:
           else
             gh release create "$tag" --title "$tag" --notes-file release-notes.md --verify-tag --draft
           fi
-          apk=android/app/build/outputs/apk/release/app-release.apk
-          bundle=android/app/build/outputs/bundle/release/app-release.aab
-          gh release upload "$tag" "$apk" "$bundle" app-release.apk.sha256 --clobber
+          gh release upload "$tag" app-release.apk app-release.aab app-release.apk.sha256 --clobber
           expected="sha256:$(cut -d' ' -f1 app-release.apk.sha256)"
           actual="$(gh release view "$tag" --json assets --jq '.assets[] | select(.name == "app-release.apk") | .digest')"
           test "$actual" = "$expected"

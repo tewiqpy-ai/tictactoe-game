@@ -142,7 +142,7 @@ test('mobile layout, preserved legacy save and offline launch from the Pages sub
     await page.locator('flt-glass-pane').waitFor({ state: 'attached' });
     assert((await snapshot(page)).recent.cosmo > 0);
     await page.goto(base + 'clicker-game.html');
-    await page.getByRole('heading', { name: /После сирены/ }).first().waitFor();
+    await page.getByRole('heading', { name: 'Заброшенное укрытие' }).waitFor();
     await page.getByRole('link', { name: /Все игры/ }).first().click();
     await page.waitForURL('**/hub/');
   } finally { await context.close(); }
@@ -189,4 +189,47 @@ test('mock cloud round-trip, conflict, restore and recovery of the displaced cop
     assert.equal((await bridge(two.page, 'restoreBackup')).ok, true);
     assert.deepEqual((await snapshot(two.page)).favorites, ['cosmo']);
   } finally { await one.context.close(); await two.context.close(); }
+});
+
+test('After the Siren migrates a shelter and persists mobile play through a reload', async () => {
+  const context = await browser.newContext(devices['Pixel 7']);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await context.addInitScript(() => {
+    if (localStorage.getItem('after-siren-v1')) return;
+    localStorage.setItem('after-siren-v1', JSON.stringify({
+      supplies: 120, intel: 3, levels: { toolbench: 2 },
+      completed: { courtyard: Date.now() }, updated: Date.now(),
+    }));
+  });
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('after-siren-v1')));
+  const mobile = page.locator('#phone-nav');
+  try {
+    await page.goto(base + 'clicker-game.html');
+    await page.waitForURL('**/siren/index.html');
+    await page.getByRole('heading', { name: 'Восстановленное убежище' }).waitFor();
+    assert.equal((await stored()).recovery.rooms.toolbench, 2);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.getByRole('button', { name: 'Собрать металлолом' }).tap();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('after-siren-v1'))?.recovery?.stats?.clicks === 1);
+    await mobile.getByRole('button', { name: 'Производство' }).tap();
+    const generator = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Генераторная' }) });
+    await generator.getByRole('button', { name: 'Улучшить ×1' }).tap();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('after-siren-v1'))?.recovery?.rooms?.generator === 1);
+    await mobile.getByRole('button', { name: 'Экспедиции' }).tap();
+    await page.getByRole('button', { name: 'Отправить группу' }).tap();
+    await page.locator('#mission-time').waitFor();
+    await page.reload();
+    await page.locator('#mission-time').waitFor();
+    assert.equal((await stored()).recovery.mission.id, 'homes');
+    await mobile.getByRole('button', { name: 'Ещё' }).tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'Инвентарь' }).tap();
+    await page.getByLabel('Поиск').fill('контейнер');
+    await page.getByRole('button', { name: /Контейнер/ }).tap();
+    await page.getByRole('button', { name: 'Использовать' }).tap();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('after-siren-v1'))?.recovery?.items?.cache === 0);
+    assert.equal((await stored()).completed.courtyard > 0, true);
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
 });

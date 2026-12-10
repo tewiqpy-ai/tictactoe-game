@@ -30,6 +30,7 @@ jobs:
       - run: flutter analyze && flutter test
         working-directory: launcher
       - run: npm run build:platform
+      - run: npm run test:siren
       - run: npx playwright install --with-deps chromium
       - run: npm run test:platform
       - uses: actions/upload-pages-artifact@v3

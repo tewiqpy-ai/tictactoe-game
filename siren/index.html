@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101417">
+  <title>После сирены</title>
+  <link rel="icon" href="../favicon.svg">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <header class="mast">
+    <a class="exit" href="../menu.html" aria-label="Все игры">← <span>Все игры</span></a>
+    <div class="brand"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M5 29V19L21 7l16 12v10l-16 7Z"/><path d="M12 24h7l3-7 3 10h5"/></svg><strong>После сирены</strong></div>
+    <div class="station"><i></i><span id="save-status">Локальный профиль</span></div>
+  </header>
+  <div class="shell">
+    <aside class="rail" aria-label="Разделы"><nav id="navigation"></nav></aside>
+    <main>
+      <div id="resource-strip" class="strip" aria-label="Ресурсы"></div>
+      <div id="offline-report" hidden></div>
+      <div id="screen"></div>
+    </main>
+  </div>
+  <nav class="phone-nav" id="phone-nav" aria-label="Основные разделы"></nav>
+  <dialog id="more"><form method="dialog"><button class="ghost close" value="close" aria-label="Закрыть">×</button></form><h2>Разделы убежища</h2><nav id="more-nav"></nav></dialog>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <script type="module" src="game.mjs"></script>
+</body>
+</html>

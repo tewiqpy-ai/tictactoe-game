@@ -1,24 +1,25 @@
 {
   "id": "survival",
   "title": ["После сирены", "After the Siren"],
-  "tagline": ["Последнее убежище ещё держится.", "The last shelter is still standing."],
-  "description": ["Собирай припасы, развивай убежище и открывай новые районы города после зомби-апокалипсиса.", "Gather supplies, upgrade your shelter and open new parts of the city after the zombie apocalypse."],
+  "tagline": ["Твой город снова подаёт сигнал.", "Your city is back on the air."],
+  "description": ["Восстанови убежище, наладь производство и исследуй районы города. Назначай специалистов, открывай технологии и превращай подземную базу в автономное поселение.", "Restore the shelter, set up production and explore the city. Assign specialists, discover technologies and turn an underground base into a self-sustaining settlement."],
   "genre": "survival",
   "cover": "assets/art/survival.webp",
   "background": "assets/art/survival.webp",
   "screenshot": "assets/art/survival-play.webp",
   "theme": "FFC870",
-  "version": "1.2.7",
+  "version": "1.3.0",
   "platforms": ["web", "android"],
-  "entry": "clicker-game.html",
+  "entry": "siren/index.html",
   "save": "after-siren-v1",
-  "feed": ["sectors"],
+  "feed": ["sectors", "achievements"],
   "offline": true,
-  "rules": ["Добывай припасы и покупай улучшения. Соблюдай требования карточки следующего района, чтобы открыть его.", "Gather supplies and buy upgrades. Meet the requirements on the next district card to unlock it."],
-  "controls": ["Нажимай на кнопку вылазки и управляй улучшениями в меню убежища.", "Use the scavenging button and manage upgrades in the shelter menu."],
-  "change": ["Кампания про выживание и перенос прогресса из предыдущего кликера.", "Survival campaign and progress migration from the earlier clicker."],
+  "rules": ["Запусти сборщик металла и подведи питание к станциям. Экспедиции и исследования продолжаются, пока игра закрыта.", "Start the scrap collector and supply power to the stations. Expeditions and research continue while the game is closed."],
+  "controls": ["Нажми или удерживай кнопку сбора. Выбирай отсеки на схеме убежища и районы на карте экспедиций.", "Press or hold the collect button. Select rooms on the shelter map and districts on the expedition map."],
+  "change": ["Изометрическое убежище, 80 технологий и сохранение прогресса предыдущей версии.", "An isometric shelter, 80 technologies and support for previous saves."],
   "achievements": [
     {"metric": "sectors", "target": 1, "name": ["За периметром", "Beyond the perimeter"]},
-    {"metric": "sectors", "target": 5, "name": ["Пять районов", "Five districts"]}
+    {"metric": "sectors", "target": 5, "name": ["Пять районов", "Five districts"]},
+    {"metric": "achievements", "target": 25, "name": ["Хроника убежища", "Shelter chronicles"]}
   ]
 }

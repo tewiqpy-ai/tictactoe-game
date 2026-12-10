@@ -117,6 +117,7 @@ class Copy {
     _ => id,
   };
   String metric(String id) => switch (id) {
+    'achievements' => call('Достижения', 'Achievements'),
     'matches' => call('Сыграно партий', 'Matches played'),
     'wins' => call('Победы', 'Wins'),
     'hardWins' => call('Победы на высокой сложности', 'Wins on hard'),

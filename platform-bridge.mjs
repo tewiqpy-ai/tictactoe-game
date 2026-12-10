@@ -96,7 +96,8 @@ function progress(id, data) {
   }
   if (id === 'survival') {
     const sectors = data?.current ? Object.keys(data.current.completed ?? {}).length : Math.min(12, data?.orbit?.stage ?? 0);
-    return { sectors, savedAt: data?.current?.updated ?? data?.orbit?.updated ?? null };
+    return { sectors, achievements: Object.keys(data?.current?.recovery?.awards ?? {}).length,
+      savedAt: data?.current?.updated ?? data?.orbit?.updated ?? null };
   }
   const wins = new Set((data?.entries ?? []).filter(entry => entry.kind === 'win').map(entry => entry.level));
   let next = 1;

@@ -1,4 +1,4 @@
-const { copyFileSync, mkdirSync } = require('node:fs');
+const { copyFileSync, cpSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 
 const assets = [
@@ -10,3 +10,5 @@ const assets = [
 const destination = join(__dirname, 'www');
 mkdirSync(destination, { recursive: true });
 for (const asset of assets) copyFileSync(join(__dirname, asset), join(destination, asset));
+cpSync(join(__dirname, 'siren'), join(destination, 'siren'), { recursive: true,
+  filter: path => !path.endsWith('.test.mjs') });

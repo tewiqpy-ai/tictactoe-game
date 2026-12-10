@@ -4,6 +4,11 @@ on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested APK and OTA manifest from main
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -131,26 +136,35 @@ jobs:
             android/app/build/outputs/bundle/release/app-release.aab
             app-release.apk.sha256
       - name: Publish stable release and update manifest
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || (github.ref == 'refs/heads/main' && inputs.publish)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
-          if gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/arcade-is-draft"; then
+          tag="$ARCADE_RELEASE_TAG"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            ref="repos/$GITHUB_REPOSITORY/git/ref/tags/$tag"
+            if tag_sha="$(gh api "$ref" --jq .object.sha 2>/dev/null)"; then
+              test "$tag_sha" = "$GITHUB_SHA"
+            else
+              gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+            fi
+          fi
+          if gh release view "$tag" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/arcade-is-draft"; then
             test "$(cat "$RUNNER_TEMP/arcade-is-draft")" = 'true'
           else
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file release-notes.md --verify-tag --draft
+            gh release create "$tag" --title "$tag" --notes-file release-notes.md --verify-tag --draft
           fi
           apk=android/app/build/outputs/apk/release/app-release.apk
           bundle=android/app/build/outputs/bundle/release/app-release.aab
-          gh release upload "$GITHUB_REF_NAME" "$apk" "$bundle" app-release.apk.sha256 --clobber
+          gh release upload "$tag" "$apk" "$bundle" app-release.apk.sha256 --clobber
           expected="sha256:$(cut -d' ' -f1 app-release.apk.sha256)"
-          actual="$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[] | select(.name == "app-release.apk") | .digest')"
+          actual="$(gh release view "$tag" --json assets --jq '.assets[] | select(.name == "app-release.apk") | .digest')"
           test "$actual" = "$expected"
-          gh release upload "$GITHUB_REF_NAME" update.json --clobber
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
-          manifest="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/update.json"
+          gh release upload "$tag" update.json --clobber
+          gh release edit "$tag" --draft=false --latest
+          manifest="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/update.json"
           curl --fail --silent --show-error --retry 5 --retry-all-errors --location "$manifest" --output "$RUNNER_TEMP/arcade-published-update.json"
           cmp update.json "$RUNNER_TEMP/arcade-published-update.json"
-          gh workflow run platform-pages.yml --ref main -f android_release="$GITHUB_REF_NAME"
+          gh workflow run platform-pages.yml --ref main -f android_release="$tag"

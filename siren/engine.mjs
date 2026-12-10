@@ -6,6 +6,28 @@ const limit = 1e15;
 const clamp = (value, max = limit) => Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : 0;
 const count = (value, max) => Math.floor(clamp(value, max));
 const record = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+export const volumeDefaults = Object.freeze({ master:50, music:35, effects:25, ambience:20, interface:15 });
+
+function migrateSettings(saved) {
+  const previous = record(saved);
+  const audio = { ...previous };
+  if (!Object.hasOwn(previous, 'master')) {
+    // The former music slider controlled the background hum, and effects controlled every cue.
+    delete audio.music;
+    delete audio.effects;
+    if (Number.isFinite(previous.music) && previous.music !== 25) audio.ambience = previous.music;
+    if (previous.music === 0) audio.music = 0;
+    if (Number.isFinite(previous.effects) && previous.effects !== 45) {
+      audio.effects = previous.effects;
+      audio.interface = previous.effects;
+    }
+  }
+  const settings = { quality:'medium', motion:true, vibration:false, ...audio, softAudio:previous.softAudio === true };
+  for (const [channel, fallback] of Object.entries(volumeDefaults)) {
+    settings[channel] = Number.isFinite(audio[channel]) ? count(audio[channel], 100) : fallback;
+  }
+  return settings;
+}
 const production = Object.keys(resources);
 const productionOrder = [
   ...rooms.filter(room=>!Object.keys(room.input).length),
@@ -61,7 +83,7 @@ export function migrate(raw, legacy, cookie, legacyContent, now) {
       mission: old.recovery ? previous.mission ?? null : old.sortie?.readyAt ?
         {id:'legacy',started:clock,ends:clamp(old.sortie.readyAt),legacyLoot:{scrap:clamp(old.sortie.supplies),data:clamp(old.sortie.intel)}} : null,
       boost: clamp(previous.boost ?? old.boostUntil),
-      settings: { quality:'medium', music:25, effects:45, motion:true, vibration:false, ...record(previous.settings) },
+      settings: migrateSettings(previous.settings),
       lastTap: clamp(previous.lastTap), legacy: previous.legacy ?? Boolean(raw || fromOrbit || cookie),
     },
   };

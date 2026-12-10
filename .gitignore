@@ -7,3 +7,5 @@ android/capacitor-*
 local.properties
 *.apk
 *.keystore
+*.jks
+/keystore-base64.txt

@@ -38,7 +38,7 @@ public class ArcadeStartupTest {
         }
     }
 
-    private static void await(ActivityScenario<MainActivity> app, String condition) throws Exception {
+    static void await(ActivityScenario<MainActivity> app, String condition) throws Exception {
         long deadline = SystemClock.elapsedRealtime() + 45000;
         do {
             if ("true".equals(evaluate(app, "Boolean(" + condition + ")"))) return;
@@ -49,7 +49,7 @@ public class ArcadeStartupTest {
             + ", page: " + evaluate(app, "document.body?.innerText?.slice(0, 250)"));
     }
 
-    private static String evaluate(ActivityScenario<MainActivity> app, String expression) throws Exception {
+    static String evaluate(ActivityScenario<MainActivity> app, String expression) throws Exception {
         CountDownLatch completed = new CountDownLatch(1);
         AtomicReference<String> result = new AtomicReference<>();
         app.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(expression, value -> {

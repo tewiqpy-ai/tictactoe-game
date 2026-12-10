@@ -1,12 +1,20 @@
 {
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.3.0",
-    "@capacitor/android": "^8.4.2",
-    "@capacitor/cli": "^8.4.2",
-    "@capacitor/core": "^8.4.2",
+    "@capacitor/android": "8.4.3",
+    "@capacitor/cli": "8.4.3",
+    "@capacitor/core": "8.4.3",
     "playwright": "^1.61.1"
   },
   "name": "project",
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "8.1.7",
+      "rimraf": {
+        "glob": "15.0.3"
+      }
+    }
+  },
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
